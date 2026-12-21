@@ -61,21 +61,111 @@ Widget kdBrand() {
   );
 }
 
-// Shown in place of the password box: with KAYAN DESK the owner of the device accepts every session.
-Widget kdSafetyNote() {
+// One card for this device's ID, with a visible copy button (RustDesk hid copying behind a double click).
+Widget kdIdCard() {
+  final ctrl = gFFI.serverModel.serverId;
   return Container(
-    margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-    decoration: BoxDecoration(color: kdSideDeep, borderRadius: BorderRadius.circular(10)),
-    child: Row(children: [
-      const Icon(Icons.verified_user_outlined, size: 18, color: kdGoldLight),
+    margin: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    decoration: BoxDecoration(color: kdSideDeep, borderRadius: BorderRadius.circular(12)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(kdIsAr() ? 'معرّف هذا الجهاز' : 'This device ID',
+          style: const TextStyle(fontSize: 12, color: kdLavender)),
+      const SizedBox(height: 6),
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: ctrl,
+        builder: (context, v, _) => SelectableText(
+          v.text.isEmpty ? '...' : v.text,
+          maxLines: 1,
+          style: const TextStyle(
+              fontSize: 24, fontWeight: FontWeight.w600, color: kdGoldLight, letterSpacing: 1),
+        ),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFFEFE9F2),
+          side: const BorderSide(color: Color(0xFF5A2A70)),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        icon: const Icon(Icons.copy_rounded, size: 15),
+        label: Text(kdIsAr() ? 'نسخ المعرّف' : 'Copy ID', style: const TextStyle(fontSize: 12)),
+        onPressed: () {
+          Clipboard.setData(ClipboardData(text: ctrl.text.replaceAll(RegExp(r'\s'), '')));
+          showToast(translate('Copied'));
+        },
+      ),
+    ]),
+  );
+}
+
+// The owner of the device accepts every session: one quiet line, no box.
+Widget kdSafetyNote() {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.verified_user_outlined, size: 17, color: kdGoldLight),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           kdIsAr() ? 'لا تبدأ أي جلسة إلا بموافقة صاحب الجهاز' : 'No session starts without the owner\'s approval',
-          style: const TextStyle(fontSize: 12, color: Color(0xFFE6D3F0), height: 1.4),
+          style: const TextStyle(fontSize: 12, color: Color(0xFFE6D3F0), height: 1.5),
         ),
       ),
     ]),
   );
 }
+
+// Bottom of the side panel: connection status, language, settings.
+Widget kdSideFooter({VoidCallback? onSettings}) {
+  final isAr = kdIsAr();
+  return Container(
+    margin: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF5A2A70)))),
+    child: Row(children: [
+      Obx(() {
+        final s = stateGlobal.svcStatus.value;
+        final color = s == SvcStatus.ready
+            ? const Color(0xFF0AAC23)
+            : (s == SvcStatus.connecting ? const Color(0xFFFBB315) : const Color(0xFFDC3C3D));
+        final text = s == SvcStatus.ready
+            ? (isAr ? 'جاهز' : 'Ready')
+            : (s == SvcStatus.connecting ? (isAr ? 'جارٍ الاتصال' : 'Connecting') : (isAr ? 'غير متصل' : 'Offline'));
+        return Row(children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(fontSize: 12, color: Color(0xFFEFE9F2))),
+        ]);
+      }),
+      const Spacer(),
+      InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () async {
+          final v = isAr ? 'en' : 'ar';
+          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: v);
+          bind.mainChangeLanguage(lang: v);
+          Get.updateLocale(kdLocale());
+          reloadAllWindows();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Text(isAr ? 'English' : 'العربية', style: const TextStyle(fontSize: 12, color: kdLavender)),
+        ),
+      ),
+      if (onSettings != null)
+        IconButton(
+          tooltip: translate('Settings'),
+          visualDensity: VisualDensity.compact,
+          iconSize: 18,
+          color: kdLavender,
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: onSettings,
+        ),
+    ]),
+  );
+}
+
+// the old status line of the incoming-only window; the side panel footer shows the status now
+const bool kdLegacyStatus = false;

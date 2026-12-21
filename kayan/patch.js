@@ -166,28 +166,45 @@ edit('flutter/lib/common.dart', s => {
 edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
   s = rep(s, '        buildLeftPane(context),\n', '        Theme(data: kdSideTheme(context), child: Builder(builder: (context) => buildLeftPane(context))),\n');
   s = rep(s, `        width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,`, `        width: isIncomingOnly ? 300.0 : 240.0,
+        color: Theme.of(context).colorScheme.background,`, `        width: isIncomingOnly ? 300.0 : 250.0,
         color: kdSide,`);
+  // side panel: logo, ID card, approval line, (install/permission cards), footer. Nothing else.
   s = repRe(s, /      Align\(\n        alignment: Alignment\.center,\n        child: loadLogo\(\),\n      \),\n/, '      kdBrand(),\n');
-  s = rep(s, '      if (!isOutgoingOnly) buildPasswordBoard(context),\n',
-    "      if (!isOutgoingOnly && gFFI.serverModel.approveMode != 'click') buildPasswordBoard(context),\n      if (!isOutgoingOnly) kdSafetyNote(),\n");
-  s = rep(s, 'decoration: const BoxDecoration(color: MyTheme.accent)', 'decoration: const BoxDecoration(color: kdGold)');
-  s = rep(s, 'decoration: BoxDecoration(color: MyTheme.accent)', 'decoration: BoxDecoration(color: kdGold)');
-  s = rep(s, `                        style: TextStyle(
-                          fontSize: 22,
-                        ),`, `                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                          color: kdGoldLight,
-                          letterSpacing: 1,
-                        ),`);
+  s = rep(s, '      Align(alignment: Alignment.center, child: kdLangToggle()),\n', '');
+  s = rep(s, '      buildTip(context),\n', '');
+  s = rep(s, '      if (!isOutgoingOnly) buildIDBoard(context),\n', '      if (!isOutgoingOnly) kdIdCard(),\n');
+  s = rep(s, '      if (!isOutgoingOnly) buildPasswordBoard(context),\n', '      if (!isOutgoingOnly) kdSafetyNote(),\n');
+  s = rep(s, '    if (isIncomingOnly) {\n      children.addAll([', '    if (isIncomingOnly && kdLegacyStatus) {\n      children.addAll([');
+  s = rep(s, '                Expanded(child: Container())\n', '                Expanded(child: Container()),\n                kdSideFooter(onSettings: isIncomingOnly ? null : () => DesktopTabPage.onAddSetting()),\n');
   return s;
 });
-edit('flutter/lib/desktop/pages/connection_page.dart', s => rep(s, `      decoration: BoxDecoration(
+edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                Icon(
+                  Icons.sentiment_very_dissatisfied_rounded,
+                  color: Theme.of(context).tabBarTheme.labelColor,
+                  size: 40,
+                ).paddingOnly(bottom: 10),`, `                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.light ? const Color(0xFFF4ECF7) : const Color(0xFF2C1A36), shape: BoxShape.circle),
+                  child: const Icon(Icons.history_rounded, color: Color(0xFF8E4FB0), size: 28),
+                ).paddingOnly(bottom: 12),`));
+edit('flutter/lib/desktop/pages/connection_page.dart', s => {
+  s = rep(s, `      decoration: BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(13)),
           border: Border.all(color: Theme.of(context).colorScheme.background)),`, `      decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
           borderRadius: const BorderRadius.all(Radius.circular(14)),
           border: Border.all(color: Theme.of(context).brightness == Brightness.light ? kdLine : Theme.of(context).dividerColor),
-          boxShadow: const [BoxShadow(color: Color(0x0F1E1032), blurRadius: 10, offset: Offset(0, 3))]),`));
+          boxShadow: const [BoxShadow(color: Color(0x0F1E1032), blurRadius: 10, offset: Offset(0, 3))]),`);
+  s = rep(s, '      width: 320 + 20 * 2,', '      width: 440,');
+  s = rep(s, 'getConnectionPageTitle(context, false).marginOnly(bottom: 15),',
+    "Align(alignment: AlignmentDirectional.centerStart, child: Text(kdIsAr() ? 'الاتصال بجهاز عميل' : 'Connect to a customer device', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))).marginOnly(bottom: 14),");
+  s = rep(s, ').marginOnly(top: 22),', ').marginOnly(top: 24),');
+  s = rep(s, 'Divider().paddingOnly(right: 12),', 'Divider(),');
+  s = rep(s, ').paddingOnly(left: 12.0)),', ').paddingSymmetric(horizontal: 24.0)),');
+  // the status line moved to the side panel; the widget stays (hidden) because it keeps polling the status
+  s = rep(s, '        if (!isOutgoingOnly) const Divider(height: 1),\n        if (!isOutgoingOnly) OnlineStatusWidget()',
+    '        if (!isOutgoingOnly) Offstage(offstage: true, child: OnlineStatusWidget())');
+  return s;
+});
 console.log('KAYAN DESK phase A patches applied');

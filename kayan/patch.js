@@ -350,7 +350,8 @@ edit('src/platform/windows.rs', s => {
         "{}\\\\kayan-update.ps1",
         std::path::Path::new(exe).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()
     );
-    let kd_task = format!("powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\\"{kd_ps1}\\\" -Register");
+    // the installer's script runs with PATH = System32 only, so PowerShell needs its full path
+    let kd_task = format!("\\\"%SystemRoot%\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\\\" -NoProfile -ExecutionPolicy Bypass -File \\\"{kd_ps1}\\\" -Register");
 
     // reg delete HKEY_CURRENT_USER`);
   s = rep(s, `    {create_service}

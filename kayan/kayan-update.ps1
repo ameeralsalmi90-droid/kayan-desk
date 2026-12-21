@@ -1,0 +1,38 @@
+# KAYAN DESK silent update. Runs as SYSTEM every 6 hours (scheduled task "KAYAN DESK Update",
+# created by the installer). Installs a newer version only when its signature verifies with the
+# KAYAN public key below and its SHA-256 matches. ASCII only (Windows PowerShell 5.1).
+$ErrorActionPreference = 'Stop'
+$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$work = Join-Path $env:ProgramData 'KayanDesk'
+$log = Join-Path $work 'update.log'
+New-Item -ItemType Directory -Force $work | Out-Null
+function Write-KdLog([string]$m) { Add-Content -Path $log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m) }
+try {
+  if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Remove-Item $log -Force }
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $base = 'https://github.com/ameeralsalmi90-droid/kayan-desk/releases/latest/download'
+  $edition = if (Test-Path (Join-Path $dir 'kayan-client.flag')) { 'client' } else { 'tech' }
+  $current = (Get-Content (Join-Path $dir 'kayan-version.txt') -Raw).Trim()
+  $m = Invoke-RestMethod -Uri "$base/latest.json" -UseBasicParsing -TimeoutSec 60
+  if (-not ([version]$m.version -gt [version]$current)) { return }
+  $e = $m.$edition
+  if ($e.file -notmatch '^[A-Za-z0-9._-]+\.exe$') { throw "bad file name" }
+  $payload = 'kayan-desk|' + $m.version + '|' + $edition + '|' + $e.file + '|' + $e.sha256.ToLower()
+  $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+  $rsa.PersistKeyInCsp = $false
+  $rsa.FromXmlString('<RSAKeyValue><Modulus>k/5dWIbXPKuuuRl3c1p3J+nuo9htOib7uTJtlVjShqSL3E27vATougeQ5yD0vb1+g90BUT/K5ppENDxzbZvNwr6iYk9bVCMt/s8W38bF5QCfvClOPCaXsLSqU97qsAupH2ApCUCo+Kktii/ktWYjDQUO0jqT+W7rFG4DgCGQ/Jw3mXOSph4mGMhPPVy4HpZNBUahYayrMI4YzDweaYCBuSktKdbQnFX6Jp96iIjOyDLkpvPW/WxjcKi+hhYS1MeNcYnGiGJu2JPO2so8u5e0tL2ji6tfNc8mjJWp5CBIm/vrZP7QhOXooCadR7DYrLKaeRFZmkRavNiHH1cN4A9pVVK+MuXd4BrxC89pLHPWb/YT6OtnMdyQYtDW5RVbwOmOIMKK8yGsxyNwwZy3G2nsuJPf/l03J4B2G4ix3DCdql4uFLnG5cC0qfsit499BkbSMLUbaqp6QTbDFO0XM9Z2+xE6mMmzoAj5wIY2ZysHSC4WU+K2Z8PSRxoV796qYg+D</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>')
+  $ok = $rsa.VerifyData([Text.Encoding]::UTF8.GetBytes($payload), 'SHA256', [Convert]::FromBase64String($e.sig))
+  if (-not $ok) { throw "signature check failed for $($m.version)" }
+  $dl = Join-Path $work 'update'
+  New-Item -ItemType Directory -Force $dl | Out-Null
+  $exe = Join-Path $dl $e.file
+  Invoke-WebRequest -Uri "$base/$($e.file)" -OutFile $exe -UseBasicParsing -TimeoutSec 900
+  $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+  if ($hash -ne $e.sha256.ToLower()) { Remove-Item $exe -Force; throw "sha256 mismatch for $($e.file)" }
+  Write-KdLog "updating $current -> $($m.version) ($edition)"
+  Start-Process -FilePath $exe -ArgumentList '--silent-install' -WindowStyle Hidden -Wait
+  Remove-Item $exe -Force -ErrorAction SilentlyContinue
+  Write-KdLog "installed $($m.version)"
+} catch {
+  Write-KdLog ("error: " + $_.Exception.Message)
+}

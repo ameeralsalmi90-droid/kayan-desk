@@ -336,13 +336,16 @@ jobs:
         run: |
           # the program's own name: it also gives the packed exe its own folder (AppData\\Local\\kayandesk)
           mv ./rustdesk/rustdesk.exe ./rustdesk/KayanDesk.exe
+          # silent update: the script and the KAYAN version go next to the exe (the installer copies the whole folder)
+          cp kayan/kayan-update.ps1 ./rustdesk/
+          tr -d '\r\n' < kayan/VERSION > ./rustdesk/kayan-version.txt
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/KayanDesk.exe
           popd
           mkdir -p ./out
-          mv ./target/release/rustdesk-portable-packer.exe ./out/KAYAN-DESK-${{ env.VERSION }}-x64.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./out/KAYAN-DESK-$(cat kayan/VERSION | tr -d "\r\n")-x64.exe
           # customer edition: same program, plus the flag file that shows only the customer's ID (no outgoing connections)
           cp -r ./rustdesk ./rustdesk-client
           mv ./rustdesk-client/KayanDesk.exe ./rustdesk-client/KayanDeskClient.exe
@@ -350,7 +353,7 @@ jobs:
           pushd ./libs/portable
           python3 ./generate.py -f ../../rustdesk-client/ -o . -e ../../rustdesk-client/KayanDeskClient.exe
           popd
-          mv ./target/release/rustdesk-portable-packer.exe ./out/KAYAN-DESK-Client-${{ env.VERSION }}-x64.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./out/KAYAN-DESK-Client-$(cat kayan/VERSION | tr -d "\r\n")-x64.exe
           sha256sum ./out/*.exe
 
       - name: Upload KAYAN DESK

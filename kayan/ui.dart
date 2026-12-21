@@ -109,7 +109,7 @@ Widget kdSafetyNote() {
       const SizedBox(width: 8),
       Expanded(
         child: Text(
-          kdIsAr() ? 'لا تبدأ أي جلسة إلا بموافقة صاحب الجهاز' : 'No session starts without the owner\'s approval',
+          kdIsAr() ? 'كل جلسة تحتاج موافقة صاحب الجهاز' : 'No session starts without the owner\'s approval',
           style: const TextStyle(fontSize: 12, color: Color(0xFFE6D3F0), height: 1.5),
         ),
       ),

@@ -105,6 +105,9 @@ edit('src/lang/ar.rs', s => {
   ];
   const own = {
     Settings: 'الإعدادات',
+    'Transfer file': 'نقل ملفات',
+    'Recent sessions': 'الجلسات الأخيرة',
+    Permissions: 'الأذونات',
     Slogan_tip: 'الدعم عن بعد بأمان، وبموافقة العميل في كل جلسة.',
     empty_recent_tip: 'لا توجد جلسات سابقة بعد.\\nأدخل معرّف الجهاز في الأعلى لبدء جلسة.',
   };
@@ -294,5 +297,50 @@ edit('flutter/lib/common.dart', s => {
   D = rep(D, 'hoverColor: Color.fromARGB(255, 45, 46, 53),', 'hoverColor: Color(0xFF2A2231),');
   D = D.split('Color(0xFF18191E)').join('Color(0xFF120D16)').split('Color(0xFF24252B)').join('Color(0xFF1B1520)');
   return s.slice(0, a) + D + s.slice(end);
+});
+
+// ---------- 10. session panel details: RTL-safe gaps, KAYAN avatar, calm card colours ----------
+edit('flutter/lib/desktop/pages/server_page.dart', s => {
+  s = rep(s, '                    ).marginOnly(right: 8.0),\n                    if (client.authorized)',
+             '                    ).marginOnly(left: 8.0, right: 8.0),\n                    if (client.authorized)');
+  s = rep(s, 'Offstage(offstage: icon == null, child: icon).marginOnly(right: 5),',
+             'Offstage(offstage: icon == null, child: icon).marginSymmetric(horizontal: 5),');
+  s = rep(s, `        color: str2color(client.name),
+        borderRadius: BorderRadius.circular(15.0),`, `        color: kdGold,
+        borderRadius: BorderRadius.circular(15.0),`);
+  return s;
+});
+edit('flutter/lib/common/widgets/peer_card.dart', s =>
+  rep(s, "str2color('${peer.id}${peer.platform}', 0x7f)", 'const Color(0xFF8E4FB0)', 2));
+
+// ---------- 11. KAYAN DESK's own version (the internal 1.5.5 stays: peers enable features by it) ----------
+const KD_VERSION = fs.readFileSync('kayan/VERSION', 'utf8').trim();
+if (!/^\d+\.\d+\.\d+$/.test(KD_VERSION)) throw new Error('kayan/VERSION: ' + KD_VERSION);
+edit('flutter/lib/common.dart', s => s + "\nconst String kdVersion = '" + KD_VERSION + "';\n");
+edit('flutter/lib/desktop/pages/desktop_setting_page.dart', s => rep(s,
+  "child: Text('${translate('Version')}: $version')",
+  "child: Text('${translate('Version')}: KAYAN DESK $kdVersion  (RustDesk $version)')"));
+
+// ---------- 12. silent update: a SYSTEM task runs kayan-update.ps1 (shipped next to the exe) every 6 hours ----------
+edit('src/platform/windows.rs', s => {
+  s = rep(s, `    let nested_exe = escape_nested_cmd_ampersands(exe);
+
+    // reg delete HKEY_CURRENT_USER`, `    let nested_exe = escape_nested_cmd_ampersands(exe);
+    let kd_ps1 = format!(
+        "{}\\\\kayan-update.ps1",
+        std::path::Path::new(exe).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()
+    );
+    let kd_task = format!("schtasks /Create /F /RU SYSTEM /RL HIGHEST /SC HOURLY /MO 6 /TN \\\"KAYAN DESK Update\\\" /TR \\\"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \\\\\\\"{kd_ps1}\\\\\\\"\\\"");
+
+    // reg delete HKEY_CURRENT_USER`);
+  s = rep(s, `    {create_service}
+    reg add HKEY_LOCAL_MACHINE`, `    {create_service}
+    {kd_task}
+    reg add HKEY_LOCAL_MACHINE`);
+  s = rep(s, `    reg delete {subkey} /f
+    {uninstall_amyuni_idd}`, `    reg delete {subkey} /f
+    schtasks /Delete /F /TN \\"KAYAN DESK Update\\"
+    {uninstall_amyuni_idd}`);
+  return s;
 });
 console.log('KAYAN DESK phase A patches applied');

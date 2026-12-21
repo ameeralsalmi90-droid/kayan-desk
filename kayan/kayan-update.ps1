@@ -43,9 +43,19 @@ try {
   $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
   if ($hash -ne $e.sha256.ToLower()) { Remove-Item $exe -Force; throw "sha256 mismatch for $($e.file)" }
   Write-KdLog "updating $current -> $($m.version) ($edition)"
-  Start-Process -FilePath $exe -ArgumentList '--silent-install' -WindowStyle Hidden -Wait
-  Remove-Item $exe -Force -ErrorAction SilentlyContinue
-  Write-KdLog "installed $($m.version)"
+  # The installer deletes and recreates this task, and Windows stops a task that is deleted while it
+  # runs. So the install and the task's re-creation run in a separate process that outlives this one.
+  $fin = Join-Path $work 'finish.ps1'
+  $finText = @(
+    "Start-Process -FilePath '$exe' -ArgumentList '--silent-install' -WindowStyle Hidden -Wait",
+    "Start-Sleep 5",
+    "& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$dir\kayan-update.ps1' -Register",
+    "Remove-Item '$exe' -Force -ErrorAction SilentlyContinue",
+    "`$ok = [bool](Get-ScheduledTask -TaskName 'KAYAN DESK Update' -ErrorAction SilentlyContinue)",
+    "Add-Content -Path '$log' -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' installed $($m.version), task ok: ' + `$ok)"
+  )
+  Set-Content -Path $fin -Value $finText -Encoding ASCII
+  Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $fin + '"') -WindowStyle Hidden
 } catch {
   Write-KdLog ("error: " + $_.Exception.Message)
 }

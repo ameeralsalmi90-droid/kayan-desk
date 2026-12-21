@@ -26,6 +26,19 @@ try {
   $base = 'https://github.com/ameeralsalmi90-droid/kayan-desk/releases/latest/download'
   $edition = if (Test-Path (Join-Path $dir 'kayan-client.flag')) { 'client' } else { 'tech' }
   $current = (Get-Content (Join-Path $dir 'kayan-version.txt') -Raw).Trim()
+  $dl = Join-Path $work 'update'
+  $pend = Join-Path $work 'pending.txt'
+  # Result of the previous update: the installer stops this task while it runs, so the outcome is
+  # written here, on the next run, by the newly installed version.
+  if (Test-Path $pend) {
+    $want = (Get-Content $pend -Raw).Trim()
+    $task = [bool](Get-ScheduledTask -TaskName 'KAYAN DESK Update' -ErrorAction SilentlyContinue)
+    if ($want -eq $current) { Write-KdLog "installed $current, task ok: $task" } else { Write-KdLog "update to $want did not complete (still $current)" }
+    Remove-Item $pend -Force
+  }
+  # Old installers and helper files are never needed again once a run starts
+  if (Test-Path $dl) { Get-ChildItem $dl -File | Remove-Item -Force -ErrorAction SilentlyContinue }
+  Remove-Item (Join-Path $work 'finish.ps1') -Force -ErrorAction SilentlyContinue
   $m = Invoke-RestMethod -Uri "$base/latest.json" -UseBasicParsing -TimeoutSec 60
   if (-not ([version]$m.version -gt [version]$current)) { return }
   $e = $m.$edition
@@ -36,26 +49,15 @@ try {
   $rsa.FromXmlString('<RSAKeyValue><Modulus>k/5dWIbXPKuuuRl3c1p3J+nuo9htOib7uTJtlVjShqSL3E27vATougeQ5yD0vb1+g90BUT/K5ppENDxzbZvNwr6iYk9bVCMt/s8W38bF5QCfvClOPCaXsLSqU97qsAupH2ApCUCo+Kktii/ktWYjDQUO0jqT+W7rFG4DgCGQ/Jw3mXOSph4mGMhPPVy4HpZNBUahYayrMI4YzDweaYCBuSktKdbQnFX6Jp96iIjOyDLkpvPW/WxjcKi+hhYS1MeNcYnGiGJu2JPO2so8u5e0tL2ji6tfNc8mjJWp5CBIm/vrZP7QhOXooCadR7DYrLKaeRFZmkRavNiHH1cN4A9pVVK+MuXd4BrxC89pLHPWb/YT6OtnMdyQYtDW5RVbwOmOIMKK8yGsxyNwwZy3G2nsuJPf/l03J4B2G4ix3DCdql4uFLnG5cC0qfsit499BkbSMLUbaqp6QTbDFO0XM9Z2+xE6mMmzoAj5wIY2ZysHSC4WU+K2Z8PSRxoV796qYg+D</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>')
   $ok = $rsa.VerifyData([Text.Encoding]::UTF8.GetBytes($payload), 'SHA256', [Convert]::FromBase64String($e.sig))
   if (-not $ok) { throw "signature check failed for $($m.version)" }
-  $dl = Join-Path $work 'update'
   New-Item -ItemType Directory -Force $dl | Out-Null
   $exe = Join-Path $dl $e.file
   Invoke-WebRequest -Uri "$base/$($e.file)" -OutFile $exe -UseBasicParsing -TimeoutSec 900
   $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
   if ($hash -ne $e.sha256.ToLower()) { Remove-Item $exe -Force; throw "sha256 mismatch for $($e.file)" }
   Write-KdLog "updating $current -> $($m.version) ($edition)"
-  # The installer deletes and recreates this task, and Windows stops a task that is deleted while it
-  # runs. So the install and the task's re-creation run in a separate process that outlives this one.
-  $fin = Join-Path $work 'finish.ps1'
-  $finText = @(
-    "Start-Process -FilePath '$exe' -ArgumentList '--silent-install' -WindowStyle Hidden -Wait",
-    "Start-Sleep 5",
-    "& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$dir\kayan-update.ps1' -Register",
-    "Remove-Item '$exe' -Force -ErrorAction SilentlyContinue",
-    "`$ok = [bool](Get-ScheduledTask -TaskName 'KAYAN DESK Update' -ErrorAction SilentlyContinue)",
-    "Add-Content -Path '$log' -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' installed $($m.version), task ok: ' + `$ok)"
-  )
-  Set-Content -Path $fin -Value $finText -Encoding ASCII
-  Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $fin + '"') -WindowStyle Hidden
+  Set-Content -Path $pend -Value $m.version -Encoding ASCII
+  # The installer replaces the program and recreates this task (which stops this run); it is not waited for
+  Start-Process -FilePath $exe -ArgumentList '--silent-install' -WindowStyle Hidden
 } catch {
   Write-KdLog ("error: " + $_.Exception.Message)
 }

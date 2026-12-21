@@ -51,7 +51,7 @@ edit('libs/hbb_common/src/config.rs', s => {
   ])));
   s = rep(s, decl('BUILTIN_SETTINGS'), declTo('BUILTIN_SETTINGS', map([
     ['hide-powered-by-me', 'Y'], ['hide-server-settings', 'Y'], ['hide-proxy-settings', 'Y'],
-    ['hide-websocket-settings', 'Y'], ['hide-remote-printer-settings', 'Y'], ['hide-stop-service', 'Y'],
+    ['hide-websocket-settings', 'Y'], ['hide-remote-printer-settings', 'Y'], ['hide-network-settings', 'Y'], ['hide-stop-service', 'Y'],
     ['disable-change-id', 'Y'], ['disable-change-permanent-password', 'Y'], ['disable-unlock-pin', 'Y'],
   ])));
   s = rep(s, decl('HARD_SETTINGS'), declTo('HARD_SETTINGS', 'RwLock::new(kayan_hard_settings())'));
@@ -124,6 +124,9 @@ edit('src/lang/ar.rs', s => {
     'Logging in...': 'جارٍ الدخول…',
     Disconnected: 'انتهى الاتصال',
     'Please wait for the remote side to accept your session request...': 'بانتظار موافقة العميل… اطلب منه الضغط على «قبول».',
+    About: 'حول',
+    Display: 'الشاشة',
+    '{} sessions': '{} جلسة',
     Slogan_tip: 'الدعم عن بعد بأمان، وبموافقة العميل في كل جلسة.',
     empty_favorite_tip: 'لا توجد أجهزة مفضلة بعد.\\nأضف جهازاً إلى المفضلة من قائمة بطاقته في الجلسات الأخيرة.',
     empty_recent_tip: 'لا توجد جلسات سابقة بعد.\\nأدخل معرّف الجهاز في الأعلى لبدء جلسة.',
@@ -429,5 +432,68 @@ edit('flutter/lib/common/widgets/peer_card.dart', s => {
   const to = s.indexOf('    final colors = _frontN(peer.tags, 25)', from);
   if (a < 0 || from < 0 || to < 0) throw new Error('peer card anchors');
   return s.slice(0, from) + fs.readFileSync('kayan/peer_card.dart.part', 'utf8').replace(/\r\n/g, '\n') + '\n' + s.slice(to);
+});
+
+// ---------- 15. 1.0.4: KAYAN purple everywhere (session toolbar, settings, dialogs), gold frame on the customer's screen ----------
+// (accent and button colours are already KAYAN purple from brand.sh)
+edit('flutter/lib/desktop/widgets/remote_toolbar.dart', s => {
+  s = rep(s, 'static Color inactiveColor = Colors.grey[800]!;', 'static Color inactiveColor = const Color(0xFF3B1150);');
+  s = rep(s, 'static Color hoverInactiveColor = Colors.grey[850]!;', 'static Color hoverInactiveColor = const Color(0xFF6B2A82);');
+  s = rep(s, 'static const Color redColor = Colors.redAccent;', 'static const Color redColor = Color(0xFFDC3C3D);');
+  s = rep(s, 'static const Color hoverRedColor = Colors.red;', 'static const Color hoverRedColor = Color(0xFFB82E2F);');
+  return s;
+});
+fs.copyFileSync('kayan/kayan_frame.rs', 'src/kayan_frame.rs');
+edit('src/lib.rs', s => s + '\n#[cfg(not(any(target_os = "android", target_os = "ios")))]\npub mod kayan_frame;\n');
+edit('src/ui_cm_interface.rs', s => {
+  s = rep(s, `pub async fn start_ipc<T: InvokeUiCM>(cm: ConnectionManager<T>) {
+`, `pub async fn start_ipc<T: InvokeUiCM>(cm: ConnectionManager<T>) {
+    crate::kayan_frame::start(kayan_frame_active);
+`);
+  return s + `
+/// KAYAN DESK: a technician sees this screen now (gold frame on).
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn kayan_frame_active() -> bool {
+    CLIENTS
+        .read()
+        .map(|c| {
+            c.values().any(|c| {
+                c.authorized && !c.disconnected && !c.is_file_transfer && !c.is_terminal && !c.is_view_camera
+            })
+        })
+        .unwrap_or(false)
+}
+`;
+});
+edit('Cargo.toml', s => rep(s, '    "winspool",\n] }', '    "winspool",\n    "wingdi",\n    "libloaderapi",\n] }'));
+
+// ---------- 16. 1.0.5: settings (4 tabs), chat, tray, installer ----------
+edit('flutter/lib/common/widgets/chat_page.dart', s => {
+  s = rep(s, 'isOwnMessage ? MyTheme.accent : Colors.blueGrey,', 'isOwnMessage ? MyTheme.accent : const Color(0xFFA9822F),');
+  s = rep(s, `                    inputOptions: InputOptions(
+                      focusNode: chatModel.inputNode,`, `                    inputOptions: InputOptions(
+                      leading: type == ChatPageType.desktopCM ? null : [kdQuickReplies(chatModel.textController)],
+                      focusNode: chatModel.inputNode,`);
+  return s;
+});
+edit('src/tray.rs', s => rep(s, `    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    if let Some(quit_i) = &quit_i {`, `    let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    // KAYAN DESK: this device's ID at the top of the menu, so the customer can read it out
+    let kd_id = crate::ipc::get_id();
+    if !kd_id.is_empty() {
+        let kd_label = if crate::ui_interface::get_local_option("lang".to_owned()) == "en" { "This device ID" } else { "معرّف هذا الجهاز" };
+        let id_i = MenuItem::new(format!("{kd_label}: {kd_id}"), false, None);
+        tray_menu.append(&id_i).ok();
+        tray_menu.append(&tray_icon::menu::PredefinedMenuItem::separator()).ok();
+    }
+    if let Some(quit_i) = &quit_i {`));
+edit('flutter/lib/desktop/pages/install_page.dart', s => {
+  s = rep(s, `              Text(translate('Installation'),
+                  style: Theme.of(context).textTheme.headlineMedium),
+`, '              kdInstallHeader(),\n');
+  const a = s.indexOf('              Table(\n');
+  const b = s.indexOf('              Container(\n                  padding: EdgeInsets.all(12),', a);
+  if (a < 0 || b < 0) throw new Error('install anchors');
+  return s.slice(0, a) + '              kdAdvanced(<Widget>[\n' + s.slice(a, b) + '              ]),\n' + s.slice(b);
 });
 console.log('KAYAN DESK phase A patches applied');

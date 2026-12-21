@@ -398,3 +398,81 @@ Widget kdFadeIn(Widget child, {int ms = 260}) {
     child: child,
   );
 }
+
+// Installer: one purple banner instead of the bare "Installation" title.
+Widget kdInstallHeader() {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [kdPurple, kdSide]),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(children: [
+      Container(
+        width: 48,
+        height: 48,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+        child: Image.asset('assets/icon.png'),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(kdIsAr() ? 'تثبيت كيان ديسك' : 'Install KAYAN DESK',
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(
+              kdIsAr()
+                  ? 'الدعم عن بعد بأمان، وبموافقة صاحب الجهاز في كل جلسة.'
+                  : 'Secure remote support, with the owner\'s approval for every session.',
+              style: const TextStyle(color: kdLavender, fontSize: 12)),
+        ]),
+      ),
+    ]),
+  );
+}
+
+// Installer: path and shortcut options folded away; most people only press Install.
+Widget kdAdvanced(List<Widget> children) {
+  return Theme(
+    data: ThemeData(dividerColor: Colors.transparent).copyWith(
+      colorScheme: const ColorScheme.light(primary: kdPurple),
+    ),
+    child: ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      title: Text(kdIsAr() ? 'خيارات متقدمة' : 'Advanced options',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      children: children,
+    ),
+  );
+}
+
+// Technician's ready replies in the chat.
+const List<String> kdQuickRepliesAr = [
+  'السلام عليكم، معك دعم كيان.',
+  'لحظة من فضلك، أعمل على جهازك الآن.',
+  'من فضلك لا تحرّك الفأرة حتى أنتهي.',
+  'انتهيت، شكراً لك. يمكنك إنهاء الجلسة.',
+];
+const List<String> kdQuickRepliesEn = [
+  'Hello, this is KAYAN support.',
+  'One moment please, I am working on your device.',
+  'Please do not move the mouse until I finish.',
+  'Done, thank you. You can end the session.',
+];
+
+Widget kdQuickReplies(TextEditingController ctrl) {
+  final items = kdIsAr() ? kdQuickRepliesAr : kdQuickRepliesEn;
+  return PopupMenuButton<String>(
+    tooltip: kdIsAr() ? 'ردود جاهزة' : 'Ready replies',
+    icon: const Icon(Icons.bolt_rounded, color: kdGold, size: 20),
+    onSelected: (t) {
+      ctrl.text = t;
+      ctrl.selection = TextSelection.collapsed(offset: t.length);
+    },
+    itemBuilder: (context) => [for (final t in items) PopupMenuItem<String>(value: t, child: Text(t))],
+  );
+}

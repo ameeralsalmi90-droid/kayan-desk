@@ -109,6 +109,7 @@ edit('src/lang/ar.rs', s => {
     'Recent sessions': 'الجلسات الأخيرة',
     Permissions: 'الأذونات',
     Slogan_tip: 'الدعم عن بعد بأمان، وبموافقة العميل في كل جلسة.',
+    empty_favorite_tip: 'لا توجد أجهزة مفضلة بعد.\\nأضف جهازاً إلى المفضلة من قائمة بطاقته في الجلسات الأخيرة.',
     empty_recent_tip: 'لا توجد جلسات سابقة بعد.\\nأدخل معرّف الجهاز في الأعلى لبدء جلسة.',
   };
   let changed = 0;
@@ -190,7 +191,7 @@ edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.light ? const Color(0xFFF4ECF7) : const Color(0xFF2C1A36), shape: BoxShape.circle),
-                  child: const Icon(Icons.history_rounded, color: Color(0xFF8E4FB0), size: 28),
+                  child: Icon(widget.peers.loadEvent == LoadEvent.favorite ? Icons.star_rounded : Icons.history_rounded, color: const Color(0xFF8E4FB0), size: 28),
                 ).paddingOnly(bottom: 12),`));
 edit('flutter/lib/desktop/pages/connection_page.dart', s => {
   s = rep(s, `      decoration: BoxDecoration(
@@ -330,7 +331,7 @@ edit('src/platform/windows.rs', s => {
         "{}\\\\kayan-update.ps1",
         std::path::Path::new(exe).parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()
     );
-    let kd_task = format!("schtasks /Create /F /RU SYSTEM /RL HIGHEST /SC HOURLY /MO 6 /TN \\\"KAYAN DESK Update\\\" /TR \\\"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \\\\\\\"{kd_ps1}\\\\\\\"\\\"");
+    let kd_task = format!("powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\\"{kd_ps1}\\\" -Register");
 
     // reg delete HKEY_CURRENT_USER`);
   s = rep(s, `    {create_service}

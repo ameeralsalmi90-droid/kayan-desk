@@ -1,7 +1,19 @@
+param([switch]$Register)
 # KAYAN DESK silent update. Runs as SYSTEM every 6 hours (scheduled task "KAYAN DESK Update",
 # created by the installer). Installs a newer version only when its signature verifies with the
 # KAYAN public key below and its SHA-256 matches. ASCII only (Windows PowerShell 5.1).
 $ErrorActionPreference = 'Stop'
+if ($Register) {
+  # Called by the installer: (re)create the task. Runs on battery, catches up after the PC was off,
+  # and a random delay of up to 30 minutes spreads branch downloads.
+  $me = $MyInvocation.MyCommand.Path
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $me + '"')
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(10) -RepetitionInterval (New-TimeSpan -Hours 6) -RandomDelay (New-TimeSpan -Minutes 30)
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
+  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  Register-ScheduledTask -TaskName 'KAYAN DESK Update' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
+  return
+}
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $work = Join-Path $env:ProgramData 'KayanDesk'
 $log = Join-Path $work 'update.log'

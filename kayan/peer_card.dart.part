@@ -1,0 +1,72 @@
+    // KAYAN DESK card: name first, then the device, its state and a direct Connect button
+    final kdTitle = peer.alias.isEmpty ? formatID(peer.id) : peer.alias;
+    final kdLight = Theme.of(context).brightness == Brightness.light;
+    final child = Card(
+      color: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      child: Obx(
+        () => Container(
+          foregroundDecoration: deco.value,
+          decoration: BoxDecoration(
+            color: kdLight ? Colors.white : const Color(0xFF221A28),
+            borderRadius: BorderRadius.circular(_cardRadius),
+            border: Border.all(color: kdLight ? kdLine : const Color(0xFF33283B)),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 6, 4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: [Color(0xFF8E4FB0), kdPurple]),
+                  ),
+                  child: getPlatformImage(peer.platform, size: 22),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(kdTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      if (name.isNotEmpty)
+                        Tooltip(
+                          message: name,
+                          waitDuration: const Duration(seconds: 1),
+                          child: Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                        ),
+                      if (_showNote(peer))
+                        Text(peer.note,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+            Row(children: [
+              getOnline(8, peer.online),
+              Text(
+                peer.online ? (kdIsAr() ? 'متصل' : 'Online') : (kdIsAr() ? 'غير متصل' : 'Offline'),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+              ),
+              const Spacer(),
+              kdCardConnect(() => connectInPeerTab(context, peer, widget.tab)),
+              checkBoxOrActionMoreLandscape(peer, isTile: false),
+            ]),
+          ]),
+        ),
+      ),
+    );

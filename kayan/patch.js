@@ -108,6 +108,22 @@ edit('src/lang/ar.rs', s => {
     'Transfer file': 'نقل ملفات',
     'Recent sessions': 'الجلسات الأخيرة',
     Permissions: 'الأذونات',
+    'Connection Error': 'تعذّر الاتصال',
+    'Reset by the peer': 'أنهى الجهاز الآخر الاتصال.',
+    'Connecting...': 'جارٍ الاتصال…',
+    'Connection in progress. Please wait.': 'جارٍ الاتصال، لحظة من فضلك.',
+    'ID does not exist': 'هذا المعرّف غير موجود. تأكد من الرقم الذي أرسله العميل.',
+    'Failed to connect to rendezvous server': 'تعذّر الوصول إلى خادم كيان. تأكد من اتصالك بالإنترنت.',
+    'Please try later': 'حاول مرة أخرى بعد قليل.',
+    'Remote desktop is offline': 'جهاز العميل غير متصل الآن. اطلب منه فتح كيان ديسك والتأكد من الإنترنت.',
+    'Key mismatch': 'مفتاح الخادم غير مطابق. ثبّت آخر إصدار من كيان ديسك.',
+    Timeout: 'انتهت مهلة الاتصال. قد يكون الإنترنت ضعيفاً عند أحد الطرفين.',
+    'Failed to connect to relay server': 'تعذّر الوصول إلى خادم الربط. حاول مرة أخرى بعد قليل.',
+    'Failed to connect via relay server': 'تعذّر الاتصال عبر خادم الربط. حاول مرة أخرى بعد قليل.',
+    'Wrong Password': 'كلمة السر غير صحيحة. اطلب من العميل كلمة السر المؤقتة الظاهرة عنده.',
+    'Logging in...': 'جارٍ الدخول…',
+    Disconnected: 'انتهى الاتصال',
+    'Please wait for the remote side to accept your session request...': 'بانتظار موافقة العميل… اطلب منه الضغط على «قبول».',
     Slogan_tip: 'الدعم عن بعد بأمان، وبموافقة العميل في كل جلسة.',
     empty_favorite_tip: 'لا توجد أجهزة مفضلة بعد.\\nأضف جهازاً إلى المفضلة من قائمة بطاقته في الجلسات الأخيرة.',
     empty_recent_tip: 'لا توجد جلسات سابقة بعد.\\nأدخل معرّف الجهاز في الأعلى لبدء جلسة.',
@@ -390,4 +406,28 @@ Future<void> setWindowsCmWindowBounds(Size size) async {
   await kdCmPlaceSize(Size(size.width + kdCmHandleW, size.height), false);
 }
 `);
+
+// ---------- 14. 1.0.3: Arabic font, calmer device cards ----------
+const kdFont = ['Regular', 'Medium', 'SemiBold', 'Bold'].filter(w => fs.existsSync('flutter/assets/kayan-fonts/IBMPlexSansArabic-' + w + '.ttf'));
+if (kdFont.includes('Regular')) {
+  const weights = { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 };
+  edit('flutter/pubspec.yaml', s => rep(s, '\n  fonts:\n', '\n  fonts:\n    - family: KayanArabic\n      fonts:\n' +
+    kdFont.map(w => '        - asset: assets/kayan-fonts/IBMPlexSansArabic-' + w + '.ttf\n          weight: ' + weights[w] + '\n').join('')));
+  edit('flutter/lib/common.dart', s => {
+    s = rep(s, '  static ThemeData lightTheme = ThemeData(\n', "  static ThemeData lightTheme = ThemeData(\n    fontFamily: 'KayanArabic',\n");
+    s = rep(s, '  static ThemeData darkTheme = ThemeData(\n', "  static ThemeData darkTheme = ThemeData(\n    fontFamily: 'KayanArabic',\n");
+    return s;
+  });
+  console.log('KAYAN font: ' + kdFont.join(', '));
+} else {
+  console.log('KAYAN font not downloaded: system font');
+}
+edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, 'width: 220, height: 140, child: visibilityChild', 'width: 250, height: 112, child: visibilityChild'));
+edit('flutter/lib/common/widgets/peer_card.dart', s => {
+  const a = s.indexOf('  Widget _buildPeerCard(');
+  const from = s.indexOf('    final child = Card(', a);
+  const to = s.indexOf('    final colors = _frontN(peer.tags, 25)', from);
+  if (a < 0 || from < 0 || to < 0) throw new Error('peer card anchors');
+  return s.slice(0, from) + fs.readFileSync('kayan/peer_card.dart.part', 'utf8').replace(/\r\n/g, '\n') + '\n' + s.slice(to);
+});
 console.log('KAYAN DESK phase A patches applied');

@@ -361,7 +361,40 @@ Widget kdCmFrame(Widget child) {
           Expanded(child: child),
         ]),
       ),
-      if (tab) Positioned.fill(child: kdCmHandle(true)),
+      if (tab) Positioned.fill(child: kdFadeIn(kdCmHandle(true), ms: 220)),
     ]);
   });
+}
+
+// Small "Connect" button on each device card.
+Widget kdCardConnect(VoidCallback onTap) {
+  return Padding(
+    padding: const EdgeInsetsDirectional.only(end: 2),
+    child: SizedBox(
+      height: 26,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: kdPurple,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size(0, 26),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        ),
+        onPressed: onTap,
+        child: Text(kdIsAr() ? 'اتصال' : 'Connect', style: const TextStyle(fontSize: 12)),
+      ),
+    ),
+  );
+}
+
+// A soft fade-in for parts that appear (accept notice, fold tab).
+Widget kdFadeIn(Widget child, {int ms = 260}) {
+  return TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: Duration(milliseconds: ms),
+    curve: Curves.easeOut,
+    builder: (context, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 8), child: c)),
+    child: child,
+  );
 }

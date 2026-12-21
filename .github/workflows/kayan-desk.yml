@@ -110,6 +110,9 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip (the runner image no longer has it; the Flutter install needs it)
+        run: choco install unzip --no-progress -y
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.

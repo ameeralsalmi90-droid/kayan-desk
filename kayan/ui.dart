@@ -61,58 +61,101 @@ Widget kdBrand() {
   );
 }
 
-// One card for this device's ID, with a visible copy button (RustDesk hid copying behind a double click).
+// One card: this device's ID and its one-time password, each with its own copy button.
+Widget kdCopyIcon(String Function() text, {IconData icon = Icons.copy_rounded, String? tip, VoidCallback? onTap}) {
+  return Tooltip(
+    message: tip ?? (kdIsAr() ? 'نسخ' : 'Copy'),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap ??
+          () {
+            Clipboard.setData(ClipboardData(text: text().replaceAll(RegExp(r'\s'), '')));
+            showToast(translate('Copied'));
+          },
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF5A2A70)), borderRadius: BorderRadius.circular(8)),
+        child: Icon(icon, size: 16, color: const Color(0xFFEFE9F2)),
+      ),
+    ),
+  );
+}
+
+Widget kdIdRow(String label, ValueListenable<TextEditingValue> value, List<Widget> actions,
+    {double size = 26, Color color = kdGoldLight}) {
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: const TextStyle(fontSize: 12, color: kdLavender)),
+    const SizedBox(height: 4),
+    Row(children: [
+      Expanded(
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: value,
+          builder: (context, v, _) => SelectableText(
+            v.text.isEmpty ? '...' : v.text,
+            maxLines: 1,
+            style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: color, letterSpacing: 1),
+          ),
+        ),
+      ),
+      for (final w in actions) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: w),
+    ]),
+  ]);
+}
+
 Widget kdIdCard() {
-  final ctrl = gFFI.serverModel.serverId;
+  final id = gFFI.serverModel.serverId;
+  final pw = gFFI.serverModel.serverPasswd;
   return Container(
     margin: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-    decoration: BoxDecoration(color: kdSideDeep, borderRadius: BorderRadius.circular(12)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(kdIsAr() ? 'معرّف هذا الجهاز' : 'This device ID',
-          style: const TextStyle(fontSize: 12, color: kdLavender)),
-      const SizedBox(height: 6),
-      ValueListenableBuilder<TextEditingValue>(
-        valueListenable: ctrl,
-        builder: (context, v, _) => SelectableText(
-          v.text.isEmpty ? '...' : v.text,
-          maxLines: 1,
-          style: const TextStyle(
-              fontSize: 24, fontWeight: FontWeight.w600, color: kdGoldLight, letterSpacing: 1),
-        ),
-      ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFFEFE9F2),
-          side: const BorderSide(color: Color(0xFF5A2A70)),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        icon: const Icon(Icons.copy_rounded, size: 15),
-        label: Text(kdIsAr() ? 'نسخ المعرّف' : 'Copy ID', style: const TextStyle(fontSize: 12)),
-        onPressed: () {
-          Clipboard.setData(ClipboardData(text: ctrl.text.replaceAll(RegExp(r'\s'), '')));
-          showToast(translate('Copied'));
-        },
-      ),
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    decoration: BoxDecoration(
+      color: kdSideDeep,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFF4A1E60)),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      kdIdRow(kdIsAr() ? 'معرّف هذا الجهاز' : 'This device ID', id, [
+        kdCopyIcon(() => id.text, tip: kdIsAr() ? 'نسخ المعرّف' : 'Copy ID'),
+      ]),
+      const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: Color(0xFF4A1E60))),
+      kdIdRow(kdIsAr() ? 'كلمة السر المؤقتة' : 'One-time password', pw, [
+        kdCopyIcon(() => pw.text, tip: kdIsAr() ? 'نسخ كلمة السر' : 'Copy password'),
+        kdCopyIcon(() => '', icon: Icons.refresh_rounded, tip: kdIsAr() ? 'كلمة سر جديدة' : 'New password',
+            onTap: () => bind.mainUpdateTemporaryPassword()),
+      ], size: 20, color: const Color(0xFFEFE9F2)),
     ]),
   );
 }
 
-// The owner of the device accepts every session: one quiet line, no box.
+// What protects this device: three short lines in one quiet card.
 Widget kdSafetyNote() {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.verified_user_outlined, size: 17, color: kdGoldLight),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(
-          kdIsAr() ? 'كل جلسة تحتاج موافقة صاحب الجهاز' : 'No session starts without the owner\'s approval',
-          style: const TextStyle(fontSize: 12, color: Color(0xFFE6D3F0), height: 1.5),
-        ),
-      ),
+  Widget line(IconData icon, String ar, String en) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 16, color: kdGoldLight),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(kdIsAr() ? ar : en,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFE6D3F0), height: 1.45))),
+        ]),
+      );
+  return Container(
+    margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+    decoration: BoxDecoration(
+      color: const Color(0x1AFFFFFF),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(kdIsAr() ? 'حماية هذا الجهاز' : 'How this device is protected',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kdLavender)),
+      const SizedBox(height: 4),
+      line(Icons.verified_user_outlined, 'لا يدخل أحد إلا بموافقتك أو بكلمة السر المؤقتة',
+          'Nobody connects without your approval or the one-time password'),
+      line(Icons.lock_outline_rounded, 'الاتصال مشفّر عبر خادم كيان الخاص', 'Encrypted through the KAYAN server'),
+      line(Icons.power_settings_new_rounded, 'تستطيع إنهاء أي جلسة في أي وقت', 'You can end any session at any time'),
     ]),
   );
 }
@@ -211,4 +254,114 @@ Widget kdAcceptNotice() {
       ),
     ]),
   );
+}
+
+// ---------- customer window: the request in the middle of the screen, then a slim tab on the right edge ----------
+final RxBool kdCmCollapsed = false.obs;
+const double kdCmHandleW = 26;
+const Size kdCmRequestSize = Size(440, 640);
+const Size kdCmTabSize = Size(30, 150);
+String _kdCmApplied = '';
+
+bool kdCmHasPending() => gFFI.serverModel.clients.any((c) => !c.authorized && !c.disconnected);
+
+bool kdCmChatOpen(double width) =>
+    width > kConnectionManagerWindowSizeClosedChat.width + 1 && !kdCmHasPending();
+
+String kdCmMode() => kdCmHasPending() ? 'request' : (kdCmCollapsed.value ? 'tab' : 'side');
+
+Future<void> kdCmPlaceSize(Size size, bool center) async {
+  window_size.PlatformWindow? w;
+  try {
+    w = await window_size.getWindowInfo();
+  } catch (_) {}
+  final screen = w?.screen;
+  if (w == null || screen == null) {
+    await windowManager.setSizeAlignment(size, center ? Alignment.center : Alignment.centerRight);
+    return;
+  }
+  final s = size * w.scaleFactor;
+  final f = screen.visibleFrame;
+  final left = center ? f.left + (f.width - s.width) / 2 : f.right - s.width;
+  final top = f.top + (f.height - s.height) / 2;
+  await windowManager.setMinimumSize(const Size(1, 1));
+  await windowManager.setBounds(Rect.fromLTWH(left, top, s.width, s.height), ignoreDevicePixelRatio: true);
+}
+
+Future<void> kdCmPlace([String? mode]) async {
+  mode ??= kdCmMode();
+  _kdCmApplied = mode;
+  if (mode == 'request') {
+    await kdCmPlaceSize(kdCmRequestSize, true);
+  } else if (mode == 'tab') {
+    await kdCmPlaceSize(kdCmTabSize, false);
+  } else {
+    final base = gFFI.chatModel.isShowCMSidePage
+        ? kConnectionManagerWindowSizeOpenChat
+        : kConnectionManagerWindowSizeClosedChat;
+    await kdCmPlaceSize(Size(base.width + kdCmHandleW, base.height), false);
+  }
+}
+
+void kdCmReconcile() {
+  final mode = kdCmMode();
+  if (mode == _kdCmApplied) return;
+  _kdCmApplied = mode;
+  WidgetsBinding.instance.addPostFrameCallback((_) => kdCmPlace(mode));
+}
+
+Widget kdCmHandle(bool collapsed) {
+  return Tooltip(
+    message: collapsed
+        ? (kdIsAr() ? 'إظهار لوحة الجلسة' : 'Show session panel')
+        : (kdIsAr() ? 'إخفاء لوحة الجلسة' : 'Hide session panel'),
+    child: Material(
+      color: kdSide,
+      child: InkWell(
+        onTap: () => kdCmCollapsed.value = !kdCmCollapsed.value,
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF6B2A82), kdSide]),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (collapsed)
+              Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: const BoxDecoration(color: Color(0xFF3DDC84), shape: BoxShape.circle)),
+            Icon(collapsed ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: kdGoldLight, size: 22),
+            if (collapsed)
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: RotatedBox(
+                  quarterTurns: 3,
+                  child: Text('KAYAN',
+                      style: TextStyle(color: kdGoldLight, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget kdCmFrame(Widget child) {
+  return Obx(() {
+    final pending = kdCmHasPending();
+    final tab = kdCmCollapsed.value && !pending;
+    kdCmReconcile();
+    return Stack(fit: StackFit.expand, children: [
+      Offstage(
+        offstage: tab,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, textDirection: TextDirection.ltr, children: [
+          SizedBox(width: pending ? 0 : kdCmHandleW, child: pending ? null : kdCmHandle(false)),
+          Expanded(child: child),
+        ]),
+      ),
+      if (tab) Positioned.fill(child: kdCmHandle(true)),
+    ]);
+  });
 }

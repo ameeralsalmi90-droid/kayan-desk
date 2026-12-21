@@ -32,7 +32,7 @@ const declTo = (name, init) => `pub static ref ${name}: RwLock<HashMap<String, S
 edit('libs/hbb_common/src/config.rs', s => {
   // locked: the customer can never change these
   s = rep(s, decl('OVERWRITE_SETTINGS'), declTo('OVERWRITE_SETTINGS', map([
-    ['approve-mode', 'click'],                 // every session needs the customer's «Accept»
+    ['approve-mode', ''],                      // the customer's «Accept» or the one-time password shown under the ID
     ['verification-method', 'use-temporary-password'],
     ['custom-rendezvous-server', SERVER],      // our server as a setting too, so the API never falls back to admin.rustdesk.com
     ['relay-server', SERVER],
@@ -171,7 +171,7 @@ edit('flutter/lib/common.dart', s => {
 edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
   s = rep(s, '        buildLeftPane(context),\n', '        Theme(data: kdSideTheme(context), child: Builder(builder: (context) => buildLeftPane(context))),\n');
   s = rep(s, `        width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,`, `        width: isIncomingOnly ? 300.0 : 250.0,
+        color: Theme.of(context).colorScheme.background,`, `        width: isIncomingOnly ? 340.0 : 320.0,
         color: kdSide,`);
   // side panel: logo, ID card, approval line, (install/permission cards), footer. Nothing else.
   s = repRe(s, /      Align\(\n        alignment: Alignment\.center,\n        child: loadLogo\(\),\n      \),\n/, '      kdBrand(),\n');
@@ -344,4 +344,50 @@ edit('src/platform/windows.rs', s => {
     {uninstall_amyuni_idd}`);
   return s;
 });
+
+// ---------- 13. customer window: centred request with green/red buttons, then a slim tab on the right edge ----------
+edit('flutter/lib/desktop/pages/server_page.dart', s => {
+  s = rep(s, 'body: ConnectionManager(),', 'body: kdCmFrame(ConnectionManager()),');
+  s = rep(s, `                  if (constrains.maxWidth >
+                      kConnectionManagerWindowSizeClosedChat.width) {`, `                  if (kdCmChatOpen(constrains.maxWidth)) {`);
+  s = rep(s, `                  final realClosedWidth =
+                      kConnectionManagerWindowSizeClosedChat.width -
+                          borderWidth;`, `                  final realClosedWidth = kdCmChatOpen(constrains.maxWidth)
+                      ? kConnectionManagerWindowSizeClosedChat.width - borderWidth
+                      : constrains.maxWidth;`);
+  s = rep(s, `                    if (constrains.maxWidth >
+                        kConnectionManagerWindowSizeClosedChat.width)`, `                    if (kdCmChatOpen(constrains.maxWidth))`);
+  s = rep(s, `            handleAccept(context);
+            handleElevate(context);
+            windowManager.minimize();`, `            handleAccept(context);
+            handleElevate(context);
+            kdCmCollapsed.value = true;`);
+  s = rep(s, `                      color: MyTheme.accent,
+                      onClick: () {
+                        handleAccept(context);
+                      },`, `                      color: const Color(0xFF1E9E5A),
+                      onClick: () {
+                        handleAccept(context);
+                        kdCmCollapsed.value = true;
+                      },`);
+  s = rep(s, `                color: Colors.transparent,
+                border: Border.all(color: Colors.grey),
+                onClick: handleDisconnect,
+                text: kdIsAr() ? 'رفض' : 'Decline',
+                textColor: null,`, `                color: const Color(0xFFDC3C3D),
+                onClick: handleDisconnect,
+                text: kdIsAr() ? 'رفض' : 'Decline',
+                textColor: Colors.white,`);
+  return s;
+});
+edit('flutter/lib/main.dart', s => repRe(s, /windowManager\.setSizeAlignment\(\s*kConnectionManagerWindowSizeClosedChat, Alignment\.topRight\)/g, 'kdCmPlace()', 2));
+fs.writeFileSync('flutter/lib/desktop/widgets/windows_cm_window_position.dart', `import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common.dart';
+
+// KAYAN DESK: the session panel sits in the middle of the right edge, with its fold arrow.
+Future<void> setWindowsCmWindowBounds(Size size) async {
+  kdCmCollapsed.value = false;
+  await kdCmPlaceSize(Size(size.width + kdCmHandleW, size.height), false);
+}
+`);
 console.log('KAYAN DESK phase A patches applied');

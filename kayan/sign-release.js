@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 const dir = process.argv[2];
-const version = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim();
+const version = process.argv[3] || fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim();
 const key = fs.readFileSync(path.join(os.homedir(), '.kayan-desk', 'update-signing.pem'));
 const out = { version };
 for (const [edition, file] of [['tech', `KAYAN-DESK-${version}-x64.exe`], ['client', `KAYAN-DESK-Client-${version}-x64.exe`]]) {

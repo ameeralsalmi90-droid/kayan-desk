@@ -41,6 +41,7 @@ edit('libs/hbb_common/src/config.rs', s => {
     ['enable-lan-discovery', 'N'],
     ['allow-remote-config-modification', 'N'],
     ['allow-auto-update', 'N'],                // RustDesk's own updater: off (KAYAN updates come from the portal)
+    ['api-server', 'https://zatka.kainerp.com/kd'], // KAYAN DESK server (devices, session log, technicians) over the portal's HTTPS
   ])));
   // defaults the customer may still turn on: camera, terminal, TCP tunnel, remote printer start off
   s = rep(s, decl('DEFAULT_SETTINGS'), declTo('DEFAULT_SETTINGS', map([
@@ -56,20 +57,20 @@ edit('libs/hbb_common/src/config.rs', s => {
   ])));
   s = rep(s, decl('HARD_SETTINGS'), declTo('HARD_SETTINGS', 'RwLock::new(kayan_hard_settings())'));
   s += `
-// KAYAN DESK: no account / address book until KAYAN's own API server exists (they would talk to RustDesk's).
-// The customer edition ships a "kayan-client.flag" file next to the exe (the installer copies the whole
-// folder, so it stays after installation): it shows only the customer's ID, nothing to connect out.
+// KAYAN DESK: technicians sign in to KAYAN's own server (the portal's /kd) for their name, photo, customers'
+// devices and address book. The customer edition ships a "kayan-client.flag" file next to the exe (the installer
+// copies the whole folder, so it stays after installation): it shows only the customer's ID, nothing to connect
+// out, and has no account or address book.
 fn kayan_hard_settings() -> HashMap<String, String> {
-    let mut m = HashMap::from([
-        ("disable-account".to_owned(), "Y".to_owned()),
-        ("disable-ab".to_owned(), "Y".to_owned()),
-    ]);
+    let mut m = HashMap::new();
     let client = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("kayan-client.flag")))
         .map_or(false, |f| f.exists());
     if client {
         m.insert("conn-type".to_owned(), "incoming".to_owned());
+        m.insert("disable-account".to_owned(), "Y".to_owned());
+        m.insert("disable-ab".to_owned(), "Y".to_owned());
     }
     m
 }
@@ -337,6 +338,8 @@ edit('flutter/lib/common/widgets/peer_card.dart', s =>
 const KD_VERSION = fs.readFileSync('kayan/VERSION', 'utf8').trim();
 if (!/^\d+\.\d+\.\d+$/.test(KD_VERSION)) throw new Error('kayan/VERSION: ' + KD_VERSION);
 edit('flutter/lib/common.dart', s => s + "\nconst String kdVersion = '" + KD_VERSION + "';\n");
+edit('src/hbbs_http/sync.rs', s => rep(s, '                    v["version"] = json!(crate::VERSION);\n',
+  '                    v["version"] = json!(crate::VERSION);\n                    v["kayan_version"] = json!("' + KD_VERSION + '");\n'));
 edit('flutter/lib/desktop/pages/desktop_setting_page.dart', s => rep(s,
   "child: Text('${translate('Version')}: $version')",
   "child: Text('${translate('Version')}: KAYAN DESK $kdVersion  (RustDesk $version)')"));

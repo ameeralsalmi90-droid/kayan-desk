@@ -16,11 +16,6 @@ RC=flutter/windows/runner/Runner.rc
 sed -i 's|"CompanyName", "Purslane Tech Pte. Ltd."|"CompanyName", "KAYAN"|; s|"FileDescription", "RustDesk Remote Desktop"|"FileDescription", "KAYAN DESK"|; s|"ProductName", "RustDesk"|"ProductName", "KAYAN DESK"|; s|"LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."|"LegalCopyright", "KAYAN DESK, based on RustDesk (AGPL-3.0)"|' "$RC"
 grep -n "CompanyName\|FileDescription\|ProductName" "$RC"
 for f in res/icon.ico res/tray-icon.ico flutter/windows/runner/resources/app_icon.ico; do cp kayan/kayan.ico "$f"; done
-# every session needs the customer's «Accept» click (no unattended entry by a password)
-OV='pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();'
-grep -qF "$OV" "$CFG" || { echo "OVERWRITE_SETTINGS line not found"; exit 1; }
-sed -i 's|pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = Default::default();|pub static ref OVERWRITE_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("approve-mode".to_owned(), "click".to_owned())]));|' "$CFG"
-grep -n "approve-mode" "$CFG"
 # KAYAN DESK logo, icon and file names inside the program
 cp kayan/logo.png flutter/assets/logo.png
 cp kayan/icon.png flutter/assets/icon.png
@@ -35,17 +30,13 @@ find flutter/lib -name '*.dart' -print0 | xargs -0 sed -i -E \
 perl -0pi -e 's/ColorScheme\.dark\(\s*primary: Color\(0xFF4F1D63\)/ColorScheme.dark(\n      primary: Color(0xFFD4A24C)/' flutter/lib/common.dart
 grep -n "ColorScheme.light\|ColorScheme.dark" -A1 flutter/lib/common.dart | head -6
 ! grep -rn "0xFF0071FF\|0xFF2C8CFF" flutter/lib --include=*.dart || { echo "old blue left"; exit 1; }
-# Arabic by default (the user can still switch to English with one click)
-sed -i 's|pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();|pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("lang".to_owned(), "ar".to_owned())]));|' "$CFG"
-grep -q '("lang".to_owned(), "ar".to_owned())' "$CFG" || { echo "Arabic default failed"; exit 1; }
+# Arabic/English switch on the home page
 cat kayan/lang.dart >> flutter/lib/common.dart
 sed -i 's|^\(\s*\)supportedLocales: supportedLocales,|\1locale: kdLocale(),\n\1supportedLocales: supportedLocales,|' flutter/lib/main.dart
 [ "$(grep -c 'locale: kdLocale(),' flutter/lib/main.dart)" = 2 ] || { echo "locale patch failed"; exit 1; }
 perl -0pi -e 's/(        child: loadLogo\(\),(\r?\n)      \),\r?\n)/$1      Align(alignment: Alignment.center, child: kdLangToggle()),$2/' flutter/lib/desktop/pages/desktop_home_page.dart
 grep -q 'kdLangToggle()' flutter/lib/desktop/pages/desktop_home_page.dart || { echo "toggle patch failed"; exit 1; }
 # no "Powered by RustDesk" link and no "set up your own server" hint (our own server is built in)
-sed -i 's|pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();|pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("hide-powered-by-me".to_owned(), "Y".to_owned())]));|' "$CFG"
-grep -q '"hide-powered-by-me".to_owned()' "$CFG" || { echo "powered-by patch failed"; exit 1; }
 sed -i 's|_svcIsUsingPublicServer.value),|false),|' flutter/lib/desktop/pages/connection_page.dart
 grep -q 'stateGlobal.svcStatus.value == SvcStatus.ready &&' flutter/lib/desktop/pages/connection_page.dart && ! grep -q '_svcIsUsingPublicServer.value),' flutter/lib/desktop/pages/connection_page.dart || { echo "server hint patch failed"; exit 1; }
 # IDs read the same in Arabic: group with a no-break space (one number run for the bidi algorithm, never reversed)
@@ -54,4 +45,7 @@ grep -qF 'newID += "\u00A0' flutter/lib/common/formatter/id_formatter.dart || { 
 sed -i "s|  id = id.replaceAll(' ', '');|  id = id.replaceAll(RegExp(r'\\\\s'), '');|" flutter/lib/common.dart
 sed -i 's|textEditingValue.text.replaceAll(" ", "")|textEditingValue.text.replaceAll(RegExp(r"\\s"), "")|' flutter/lib/desktop/pages/connection_page.dart flutter/lib/mobile/pages/connection_page.dart
 ! grep -q "  id = id.replaceAll(' ', '');" flutter/lib/common.dart && ! grep -q 'textEditingValue.text.replaceAll(" ", "")' flutter/lib/desktop/pages/connection_page.dart || { echo "id strip patch failed"; exit 1; }
+# phase A: locked settings, safe defaults, no RustDesk leftovers, customer edition flag
+KD_SERVER="$SERVER" KD_PUBKEY="$PUBKEY" node kayan/patch.js
+grep -n "OVERWRITE_SETTINGS: RwLock\|HARD_SETTINGS: RwLock" "$CFG" | cut -c1-160
 echo "KAYAN DESK branding applied"

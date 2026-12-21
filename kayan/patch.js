@@ -146,4 +146,48 @@ for (const f of ['flutter/lib/desktop/pages/desktop_setting_page.dart', 'flutter
 for (const f of ['flutter/lib/desktop/pages/desktop_setting_page.dart', 'flutter/lib/desktop/pages/server_page.dart']) {
   if (/0x[fF]{2}(2c8cff|0071ff)/i.test(fs.readFileSync(f, 'utf8'))) throw new Error('blue left in ' + f);
 }
+
+// ---------- 5. KAYAN look: cream pages, purple side panel, gold ID, white connect card ----------
+edit('libs/hbb_common/src/config.rs', s => rep(s, decl('OVERWRITE_LOCAL_SETTINGS'),
+  declTo('OVERWRITE_LOCAL_SETTINGS', map([['disable-discovery-panel', 'Y']]))));  // LAN discovery is off, so no empty tab
+edit('flutter/lib/common.dart', s => {
+  s = rep(s, 'static const Color grayBg = Color(0xFFEFEFF2);', 'static const Color grayBg = Color(0xFFF3EEE8);');
+  s = rep(s, 'static const Color border = Color(0xFFCCCCCC);', 'static const Color border = Color(0xFFDDD3C8);');
+  const a = s.indexOf('static ThemeData lightTheme'), b = s.indexOf('static ThemeData darkTheme');
+  if (a < 0 || b < a) throw new Error('lightTheme block');
+  let L = s.slice(a, b);
+  L = rep(L, 'hoverColor: Color.fromARGB(255, 224, 224, 224),', 'hoverColor: Color(0xFFF4ECF7),');
+  L = rep(L, 'scaffoldBackgroundColor: Colors.white,', 'scaffoldBackgroundColor: Color(0xFFF7F4F0),');
+  L = rep(L, 'hintColor: Color(0xFFAAAAAA),', 'hintColor: Color(0xFF988DA0),');
+  L = L.split('Colors.black87').join('Color(0xFF241A2B)');
+  s = s.slice(0, a) + L + s.slice(b);
+  return s + fs.readFileSync('kayan/ui.dart', 'utf8');
+});
+edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
+  s = rep(s, '        buildLeftPane(context),\n', '        Theme(data: kdSideTheme(context), child: Builder(builder: (context) => buildLeftPane(context))),\n');
+  s = rep(s, `        width: isIncomingOnly ? 280.0 : 200.0,
+        color: Theme.of(context).colorScheme.background,`, `        width: isIncomingOnly ? 300.0 : 240.0,
+        color: kdSide,`);
+  s = repRe(s, /      Align\(\n        alignment: Alignment\.center,\n        child: loadLogo\(\),\n      \),\n/, '      kdBrand(),\n');
+  s = rep(s, '      if (!isOutgoingOnly) buildPasswordBoard(context),\n',
+    "      if (!isOutgoingOnly && gFFI.serverModel.approveMode != 'click') buildPasswordBoard(context),\n      if (!isOutgoingOnly) kdSafetyNote(),\n");
+  s = rep(s, 'decoration: const BoxDecoration(color: MyTheme.accent)', 'decoration: const BoxDecoration(color: kdGold)');
+  s = rep(s, 'decoration: BoxDecoration(color: MyTheme.accent)', 'decoration: BoxDecoration(color: kdGold)');
+  s = rep(s, `                        style: TextStyle(
+                          fontSize: 22,
+                        ),`, `                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                          color: kdGoldLight,
+                          letterSpacing: 1,
+                        ),`);
+  return s;
+});
+edit('flutter/lib/desktop/pages/connection_page.dart', s => rep(s, `      decoration: BoxDecoration(
+          borderRadius: const BorderRadius.all(Radius.circular(13)),
+          border: Border.all(color: Theme.of(context).colorScheme.background)),`, `      decoration: BoxDecoration(
+          color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          border: Border.all(color: Theme.of(context).brightness == Brightness.light ? kdLine : Theme.of(context).dividerColor),
+          boxShadow: const [BoxShadow(color: Color(0x0F1E1032), blurRadius: 10, offset: Offset(0, 3))]),`));
 console.log('KAYAN DESK phase A patches applied');

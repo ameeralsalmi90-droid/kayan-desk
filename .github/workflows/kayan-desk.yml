@@ -334,10 +334,12 @@ jobs:
       - name: Build the single KAYAN DESK exe
         shell: bash
         run: |
+          # the program's own name: it also gives the packed exe its own folder (AppData\\Local\\kayandesk)
+          mv ./rustdesk/rustdesk.exe ./rustdesk/KayanDesk.exe
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/KayanDesk.exe
           popd
           mkdir -p ./out
           mv ./target/release/rustdesk-portable-packer.exe ./out/KAYAN-DESK-${{ env.VERSION }}-x64.exe

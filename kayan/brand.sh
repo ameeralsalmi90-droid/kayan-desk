@@ -35,4 +35,12 @@ find flutter/lib -name '*.dart' -print0 | xargs -0 sed -i -E \
 perl -0pi -e 's/ColorScheme\.dark\(\s*primary: Color\(0xFF4F1D63\)/ColorScheme.dark(\n      primary: Color(0xFFD4A24C)/' flutter/lib/common.dart
 grep -n "ColorScheme.light\|ColorScheme.dark" -A1 flutter/lib/common.dart | head -6
 ! grep -rn "0xFF0071FF\|0xFF2C8CFF" flutter/lib --include=*.dart || { echo "old blue left"; exit 1; }
+# Arabic by default (the user can still switch to English with one click)
+sed -i 's|pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();|pub static ref DEFAULT_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("lang".to_owned(), "ar".to_owned())]));|' "$CFG"
+grep -q '("lang".to_owned(), "ar".to_owned())' "$CFG" || { echo "Arabic default failed"; exit 1; }
+cat kayan/lang.dart >> flutter/lib/common.dart
+sed -i 's|^\(\s*\)supportedLocales: supportedLocales,|\1locale: kdLocale(),\n\1supportedLocales: supportedLocales,|' flutter/lib/main.dart
+[ "$(grep -c 'locale: kdLocale(),' flutter/lib/main.dart)" = 2 ] || { echo "locale patch failed"; exit 1; }
+perl -0pi -e 's/(        child: loadLogo\(\),(\r?\n)      \),\r?\n)/$1      Align(alignment: Alignment.center, child: kdLangToggle()),$2/' flutter/lib/desktop/pages/desktop_home_page.dart
+grep -q 'kdLangToggle()' flutter/lib/desktop/pages/desktop_home_page.dart || { echo "toggle patch failed"; exit 1; }
 echo "KAYAN DESK branding applied"

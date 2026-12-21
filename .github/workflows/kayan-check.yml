@@ -1,0 +1,60 @@
+name: KAYAN DESK quick check
+
+# About 5 minutes instead of the hour of a full build: applies the KAYAN changes (kayan/brand.sh)
+# and lets the Dart analyzer look for errors. It builds nothing, so it says nothing about the look.
+# The generated Rust<->Dart bridge files come from the last successful full build: they only
+# change when the Rust API changes, which the KAYAN changes do not touch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [kayan-1.5.5]
+    paths: ["kayan/**", ".github/workflows/kayan-check.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: KAYAN DESK branding
+        run: bash kayan/brand.sh
+
+      - name: Bridge files from the last good full build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN=$(gh run list -R "$GITHUB_REPOSITORY" -w kayan-desk.yml --status success -L 1 --json databaseId --jq '.[0].databaseId')
+          echo "bridge from run $RUN"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n bridge-artifact -D ./
+          ls -l flutter/lib/generated_bridge.dart
+
+      - name: Install flutter
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
+        with:
+          channel: "stable"
+          flutter-version: "3.24.5"
+          cache: true
+
+      - name: Get Flutter packages
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - name: Look for errors (warnings and hints do not fail the check)
+        working-directory: flutter
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib > ../analyze.txt 2>&1
+          code=$?
+          grep -E "^ *error " ../analyze.txt | head -60
+          echo "errors: $(grep -cE '^ *error ' ../analyze.txt)"
+          tail -3 ../analyze.txt
+          exit $code

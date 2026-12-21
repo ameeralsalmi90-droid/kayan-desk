@@ -15,7 +15,8 @@ if ($Register) {
   return
 }
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$work = Join-Path $env:ProgramData 'KayanDesk'
+# SYSTEM's own profile folder: ordinary users cannot create or change anything there
+$work = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KayanDeskUpdate'
 $log = Join-Path $work 'update.log'
 New-Item -ItemType Directory -Force $work | Out-Null
 function Write-KdLog([string]$m) { Add-Content -Path $log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m) }

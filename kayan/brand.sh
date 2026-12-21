@@ -48,4 +48,10 @@ sed -i 's|pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Def
 grep -q '"hide-powered-by-me".to_owned()' "$CFG" || { echo "powered-by patch failed"; exit 1; }
 sed -i 's|_svcIsUsingPublicServer.value),|false),|' flutter/lib/desktop/pages/connection_page.dart
 grep -q 'stateGlobal.svcStatus.value == SvcStatus.ready &&' flutter/lib/desktop/pages/connection_page.dart && ! grep -q '_svcIsUsingPublicServer.value),' flutter/lib/desktop/pages/connection_page.dart || { echo "server hint patch failed"; exit 1; }
+# IDs read the same in Arabic: group with a no-break space (one number run for the bidi algorithm, never reversed)
+sed -i 's|newID += " \${id2.substring(i, i + 3)}";|newID += "\\u00A0\${id2.substring(i, i + 3)}";|' flutter/lib/common/formatter/id_formatter.dart
+grep -qF 'newID += "\u00A0' flutter/lib/common/formatter/id_formatter.dart || { echo "id format patch failed"; exit 1; }
+sed -i "s|  id = id.replaceAll(' ', '');|  id = id.replaceAll(RegExp(r'\\\\s'), '');|" flutter/lib/common.dart
+sed -i 's|textEditingValue.text.replaceAll(" ", "")|textEditingValue.text.replaceAll(RegExp(r"\\s"), "")|' flutter/lib/desktop/pages/connection_page.dart flutter/lib/mobile/pages/connection_page.dart
+! grep -q "  id = id.replaceAll(' ', '');" flutter/lib/common.dart && ! grep -q 'textEditingValue.text.replaceAll(" ", "")' flutter/lib/desktop/pages/connection_page.dart || { echo "id strip patch failed"; exit 1; }
 echo "KAYAN DESK branding applied"

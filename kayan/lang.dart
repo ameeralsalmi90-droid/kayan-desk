@@ -14,6 +14,8 @@ Widget kdLangToggle() {
       final v = isAr ? 'en' : 'ar';
       await bind.mainSetLocalOption(key: kCommConfKeyLang, value: v);
       bind.mainChangeLanguage(lang: v);
+      // GetMaterialApp reads `locale` only once: tell it, so the direction flips now
+      Get.updateLocale(kdLocale());
       reloadAllWindows();
     },
   );

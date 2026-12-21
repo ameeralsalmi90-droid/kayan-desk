@@ -43,4 +43,9 @@ sed -i 's|^\(\s*\)supportedLocales: supportedLocales,|\1locale: kdLocale(),\n\1s
 [ "$(grep -c 'locale: kdLocale(),' flutter/lib/main.dart)" = 2 ] || { echo "locale patch failed"; exit 1; }
 perl -0pi -e 's/(        child: loadLogo\(\),(\r?\n)      \),\r?\n)/$1      Align(alignment: Alignment.center, child: kdLangToggle()),$2/' flutter/lib/desktop/pages/desktop_home_page.dart
 grep -q 'kdLangToggle()' flutter/lib/desktop/pages/desktop_home_page.dart || { echo "toggle patch failed"; exit 1; }
+# no "Powered by RustDesk" link and no "set up your own server" hint (our own server is built in)
+sed -i 's|pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();|pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("hide-powered-by-me".to_owned(), "Y".to_owned())]));|' "$CFG"
+grep -q '"hide-powered-by-me".to_owned()' "$CFG" || { echo "powered-by patch failed"; exit 1; }
+sed -i 's|_svcIsUsingPublicServer.value),|false),|' flutter/lib/desktop/pages/connection_page.dart
+grep -q 'stateGlobal.svcStatus.value == SvcStatus.ready &&' flutter/lib/desktop/pages/connection_page.dart && ! grep -q '_svcIsUsingPublicServer.value),' flutter/lib/desktop/pages/connection_page.dart || { echo "server hint patch failed"; exit 1; }
 echo "KAYAN DESK branding applied"

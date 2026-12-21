@@ -500,4 +500,11 @@ edit('flutter/lib/desktop/pages/install_page.dart', s => {
   if (a < 0 || b < 0) throw new Error('install anchors');
   return s.slice(0, a) + '              kdAdvanced(<Widget>[\n' + s.slice(a, b) + '              ]),\n' + s.slice(b);
 });
+// ---------- technician sign-in must not break connecting ----------
+// The sign-in token belongs to KAYAN's own server (portal /kd). Handed to the relay it makes the
+// client wait for an encrypted handshake our relay never starts ("Failed to secure tcp"), and it
+// would travel to the relay with no use there. The relay gets no token.
+edit('src/ui_session_interface.rs', s => rep(s,
+  '    let token = LocalConfig::get_option("access_token");\n    let key = crate::get_key(false).await;',
+  '    // KAYAN DESK: the sign-in token is for the KAYAN server only, never the relay\n    let token = String::new();\n    let key = crate::get_key(false).await;'));
 console.log('KAYAN DESK phase A patches applied');

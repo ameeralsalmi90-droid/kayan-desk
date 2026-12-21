@@ -101,6 +101,7 @@ edit('src/lang/ar.rs', s => {
   const fixes = [
     ['RustDesk', 'كيان ديسك'], ['الاعدادات', 'الإعدادات'], ['اعدادات', 'إعدادات'],
     ['اعداة', 'إعادة'], ['اعادة', 'إعادة'], ['للاسف', 'للأسف'],
+    ['انشاء', 'إنشاء'], ['ابداء', 'ابدأ'], ['فانت', 'فأنت'],
   ];
   const own = {
     Settings: 'الإعدادات',
@@ -206,5 +207,92 @@ edit('flutter/lib/desktop/pages/connection_page.dart', s => {
   s = rep(s, '        if (!isOutgoingOnly) const Divider(height: 1),\n        if (!isOutgoingOnly) OnlineStatusWidget()',
     '        if (!isOutgoingOnly) Offstage(offstage: true, child: OnlineStatusWidget())');
   return s;
+});
+
+// ---------- 6. customer side: accept window and the in-session panel ----------
+edit('flutter/lib/desktop/pages/server_page.dart', s => {
+  s = s.replace(/0x[fF]{2}00bfe1/g, '0xFF6B2A82');                       // header gradient: KAYAN purple
+  s = rep(s, `                          ? client.disconnected
+                              ? translate("Disconnected")
+                              : translate("Connected")`, `                          ? client.disconnected
+                              ? translate("Disconnected")
+                              : (kdIsAr() ? 'فنّي كيان متصل الآن' : 'KAYAN technician connected')`);
+  // the panel stays on screen after Accept: it is the customer's "someone is connected / end" bar
+  s = rep(s, `                        handleAccept(context);
+                        windowManager.minimize();`, `                        handleAccept(context);`);
+  s = rep(s, `    final showAccept = model.approveMode != 'password';
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [`, `    final showAccept = model.approveMode != 'password';
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        kdAcceptNotice(),`);
+  s = rep(s, `                      text: 'Accept',
+                      textColor: Colors.white,`, `                      text: kdIsAr() ? 'قبول' : 'Accept',
+                      textColor: Colors.white,`);
+  s = rep(s, `                onClick: handleDisconnect,
+                text: 'Cancel',`, `                onClick: handleDisconnect,
+                text: kdIsAr() ? 'رفض' : 'Decline',`);
+  s = rep(s, `                  color: Colors.redAccent,
+                  onClick: handleDisconnect,
+                  text: 'Disconnect',`, `                  color: const Color(0xFFDC3C3D),
+                  onClick: handleDisconnect,
+                  text: kdIsAr() ? 'إنهاء الجلسة' : 'End session',`);
+  s = rep(s, `    final borderRadius = BorderRadius.circular(10.0);
+    final btn = Container(
+      height: 28,`, `    final borderRadius = BorderRadius.circular(8.0);
+    final btn = Container(
+      height: 36,`);
+  return s;
+});
+
+// ---------- 7. after installing, open the window with the user's normal rights (through explorer), not as administrator ----------
+edit('src/platform/windows.rs', s => rep(s,
+  `.args(&["/c", "timeout", "/t", "2", "&", &format!("{exe}")])`,
+  `.args(&["/c", "timeout", "/t", "2", "&", "explorer.exe", &format!("{exe}")])`));
+edit('flutter/lib/desktop/pages/install_page.dart', s => rep(s,
+  // no remote printer in KAYAN DESK: drop its install option (it stays unticked)
+  "              Option(printer, label: 'Install {$appName} Printer'),\n", ''));
+
+// ---------- 8. home: text tabs, file transfer shortcut, no duplicate settings button ----------
+edit('flutter/lib/common/widgets/peer_tab_page.dart', s => rep(s,
+  `                        child: Icon(model.tabIcon(t), color: color)
+                            .paddingSymmetric(horizontal: 4),`,
+  `                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(model.tabIcon(t), color: color, size: 16),
+                          const SizedBox(width: 6),
+                          Text(model.tabTooltip(t), style: TextStyle(color: color, fontSize: 13)),
+                        ]).paddingSymmetric(horizontal: 6, vertical: 4),`));
+edit('flutter/lib/desktop/pages/connection_page.dart', s => {
+  s = rep(s, `              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                SizedBox(
+                  height: 28.0,
+                  child: ElevatedButton(`, `              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                kdQuickAction(Icons.folder_open_outlined, translate('Transfer file'), () => onConnect(isFileTransfer: true)),
+                const Spacer(),
+                SizedBox(
+                  height: 34.0,
+                  child: ElevatedButton(`);
+  s = rep(s, `                Container(
+                  height: 28.0,
+                  width: 28.0,`, `                Container(
+                  height: 34.0,
+                  width: 34.0,`);
+  return s;
+});
+edit('flutter/lib/desktop/pages/desktop_tab_page.dart', s => rep(s,
+  'offstage: bind.isIncomingOnly() || bind.isDisableSettings(),\n                child: ActionIcon(\n                  message: \'Settings\',',
+  'offstage: true, // settings open from the side panel footer\n                child: ActionIcon(\n                  message: \'Settings\','));
+
+// ---------- 9. dark mode in the KAYAN system's dark colours ----------
+edit('flutter/lib/common.dart', s => {
+  const a = s.indexOf('static ThemeData darkTheme'), b = s.indexOf('}', s.indexOf('static ThemeData darkTheme') + 10);
+  const end = s.indexOf('static ThemeData', a + 20) > 0 ? s.indexOf('static ThemeData', a + 20) : s.indexOf('static ColorThemeExtension', a);
+  if (a < 0 || end < a) throw new Error('darkTheme block');
+  let D = s.slice(a, end);
+  D = rep(D, 'hoverColor: Color.fromARGB(255, 45, 46, 53),', 'hoverColor: Color(0xFF2A2231),');
+  D = D.split('Color(0xFF18191E)').join('Color(0xFF120D16)').split('Color(0xFF24252B)').join('Color(0xFF1B1520)');
+  return s.slice(0, a) + D + s.slice(end);
 });
 console.log('KAYAN DESK phase A patches applied');

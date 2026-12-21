@@ -169,3 +169,46 @@ Widget kdSideFooter({VoidCallback? onSettings}) {
 
 // the old status line of the incoming-only window; the side panel footer shows the status now
 const bool kdLegacyStatus = false;
+
+// A small outlined action under the connect box (file transfer...).
+Widget kdQuickAction(IconData icon, String label, VoidCallback onTap) {
+  return SizedBox(
+    height: 34,
+    child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: const Color(0xFF6B2A82),
+        side: const BorderSide(color: Color(0xFFDDD3C8)),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      icon: Icon(icon, size: 16),
+      label: Text(label, style: const TextStyle(fontSize: 13)),
+      onPressed: onTap,
+    ),
+  );
+}
+
+// Shown to the customer above Accept/Decline.
+Widget kdAcceptNotice() {
+  return Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFBF1DF),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: const Color(0xFFECC477)),
+    ),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFFB07F2E)),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          kdIsAr()
+              ? 'يطلب فنّي كيان الدخول إلى جهازك. اقبل فقط إذا كنت تنتظر اتصالاً من دعم كيان، ويمكنك إنهاء الجلسة في أي وقت.'
+              : 'A KAYAN technician asks to access this device. Accept only if you expect KAYAN support; you can end the session at any time.',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF3A1D08), height: 1.5),
+        ),
+      ),
+    ]),
+  );
+}

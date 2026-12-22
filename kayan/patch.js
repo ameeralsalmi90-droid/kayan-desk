@@ -576,12 +576,15 @@ String kdPermLabel(IconData i, String fallback) {
     if (!/^CompanyName = /m.test(x)) x = repRe(x, /^ProductName = "KAYAN DESK"$/m, `ProductName = "KAYAN DESK"\nCompanyName = "KAYAN"\nProductVersion = "${KV}"\nComments = "KAYAN DESK ${KV} - based on RustDesk 1.5.5 (AGPL-3.0), source: ${REPO}"`);
     return x;
   });
+  // brand.sh has already renamed some of these, so set each field by its key, whatever it says now
   edit('flutter/windows/runner/Runner.rc', x => {
-    x = rep(x, 'VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\\0"', 'VALUE "CompanyName", "KAYAN" "\\0"');
-    x = rep(x, 'VALUE "FileDescription", "RustDesk Remote Desktop" "\\0"', 'VALUE "FileDescription", "KAYAN DESK remote support" "\\0"');
-    x = repRe(x, /VALUE "LegalCopyright", ".*?" "\\0"/, `VALUE "LegalCopyright", "${COPY}" "\\0"`);
-    x = rep(x, 'VALUE "ProductName", "RustDesk" "\\0"', 'VALUE "ProductName", "KAYAN DESK" "\\0"');
-    x = rep(x, 'VALUE "ProductVersion", VERSION_AS_STRING "\\0"', `VALUE "ProductVersion", "${KV}" "\\0"\n            VALUE "Comments", "Based on RustDesk 1.5.5 (AGPL-3.0). Source: ${REPO}" "\\0"`);
+    const set = (key, val) => repRe(x = x, new RegExp(`VALUE "${key}", .*? "\\\\0"`), `VALUE "${key}", ${val} "\\0"`);
+    x = set('CompanyName', '"KAYAN"');
+    x = set('FileDescription', '"KAYAN DESK remote support"');
+    x = set('LegalCopyright', `"${COPY}"`);
+    x = set('ProductName', '"KAYAN DESK"');
+    x = set('ProductVersion', `"${KV}"`);
+    if (!/VALUE "Comments"/.test(x)) x = repRe(x, /(\n(\s*)VALUE "ProductVersion", .*\n)/, `$1$2VALUE "Comments", "Based on RustDesk 1.5.5 (AGPL-3.0). Source: ${REPO}" "\\0"\n`);
     return x;
   });
 }

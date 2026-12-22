@@ -507,4 +507,59 @@ edit('flutter/lib/desktop/pages/install_page.dart', s => {
 edit('src/ui_session_interface.rs', s => rep(s,
   '    let token = LocalConfig::get_option("access_token");\n    let key = crate::get_key(false).await;',
   '    // KAYAN DESK: the sign-in token is for the KAYAN server only, never the relay\n    let token = String::new();\n    let key = crate::get_key(false).await;'));
+// ---------- 15. accept window: every permission visible, each with its name ----------
+// The board had a fixed 160 px height with square tiles, so on our wider window the second row was
+// cut off and the tiles showed only an icon. Wider tiles with a short label, and room for two rows.
+edit('flutter/lib/desktop/pages/server_page.dart', s => {
+  s = rep(s, `          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              Expanded(
+                child: Icon(
+                  iconData,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),`, `          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(iconData, color: Colors.white, size: 20),
+              const SizedBox(height: 4),
+              Text(kdPermLabel(iconData, tooltipText),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.1)),
+            ],
+          ),`);
+  s = rep(s, `      width: double.infinity,
+      height: 160.0,
+      margin: EdgeInsets.all(5.0),`, `      width: double.infinity,
+      height: 196.0,
+      margin: EdgeInsets.all(5.0),`);
+  s = rep(s, `              crossAxisCount: crossAxisCount,
+              padding: EdgeInsets.symmetric(horizontal: spacing),
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,`, `              crossAxisCount: crossAxisCount,
+              padding: EdgeInsets.symmetric(horizontal: spacing),
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              childAspectRatio: 1.35,
+              physics: const NeverScrollableScrollPhysics(),`);
+  s += `
+// KAYAN DESK: short names under the permission icons (the full text stays in the tooltip)
+String kdPermLabel(IconData i, String fallback) {
+  final ar = kdIsAr();
+  if (i == Icons.keyboard) return ar ? 'لوحة المفاتيح' : 'Keyboard';
+  if (i == Icons.assignment_rounded) return ar ? 'الحافظة' : 'Clipboard';
+  if (i == Icons.volume_up_rounded) return ar ? 'الصوت' : 'Audio';
+  if (i == Icons.upload_file_rounded) return ar ? 'نسخ الملفات' : 'Files';
+  if (i == Icons.restart_alt_rounded) return ar ? 'إعادة التشغيل' : 'Restart';
+  if (i == Icons.videocam_rounded) return ar ? 'التسجيل' : 'Recording';
+  if (i == Icons.block) return ar ? 'منع الإدخال' : 'Block input';
+  if (i == Icons.visibility_off) return ar ? 'وضع الخصوصية' : 'Privacy';
+  return fallback;
+}
+`;
+  return s;
+});
 console.log('KAYAN DESK phase A patches applied');

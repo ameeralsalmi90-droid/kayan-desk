@@ -562,4 +562,27 @@ String kdPermLabel(IconData i, String fallback) {
 `;
   return s;
 });
+// ---------- 17. Windows file details: KAYAN DESK product, upstream rights kept (AGPL-3.0) ----------
+// ProductName/Company/description say KAYAN DESK; ProductVersion is the KAYAN version; the copyright line keeps the
+// upstream holder and names the licence, as AGPL-3.0 requires. FileVersion stays the upstream build number so
+// update/compatibility checks that read it keep working.
+{
+  const KV = fs.readFileSync('kayan/VERSION', 'utf8').trim();
+  const COPY = `Modifications © 2026 KAYAN. Based on RustDesk © Purslane Tech Pte. Ltd. Licensed AGPL-3.0`;
+  for (const f of ['Cargo.toml', 'libs/portable/Cargo.toml']) edit(f, x => {
+    x = repRe(x, /^LegalCopyright = ".*"$/m, `LegalCopyright = "${COPY}"`);
+    x = repRe(x, /^ProductName = ".*"$/m, 'ProductName = "KAYAN DESK"');
+    if (/^FileDescription = ".*"$/m.test(x)) x = repRe(x, /^FileDescription = ".*"$/m, 'FileDescription = "KAYAN DESK remote support"');
+    if (!/^CompanyName = /m.test(x)) x = repRe(x, /^ProductName = "KAYAN DESK"$/m, `ProductName = "KAYAN DESK"\nCompanyName = "KAYAN"\nProductVersion = "${KV}"\nComments = "KAYAN DESK ${KV} - based on RustDesk 1.5.5 (AGPL-3.0), source: ${REPO}"`);
+    return x;
+  });
+  edit('flutter/windows/runner/Runner.rc', x => {
+    x = rep(x, 'VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\\0"', 'VALUE "CompanyName", "KAYAN" "\\0"');
+    x = rep(x, 'VALUE "FileDescription", "RustDesk Remote Desktop" "\\0"', 'VALUE "FileDescription", "KAYAN DESK remote support" "\\0"');
+    x = repRe(x, /VALUE "LegalCopyright", ".*?" "\\0"/, `VALUE "LegalCopyright", "${COPY}" "\\0"`);
+    x = rep(x, 'VALUE "ProductName", "RustDesk" "\\0"', 'VALUE "ProductName", "KAYAN DESK" "\\0"');
+    x = rep(x, 'VALUE "ProductVersion", VERSION_AS_STRING "\\0"', `VALUE "ProductVersion", "${KV}" "\\0"\n            VALUE "Comments", "Based on RustDesk 1.5.5 (AGPL-3.0). Source: ${REPO}" "\\0"`);
+    return x;
+  });
+}
 console.log('KAYAN DESK phase A patches applied');

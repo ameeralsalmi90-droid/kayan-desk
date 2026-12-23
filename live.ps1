@@ -95,7 +95,15 @@ function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
 $app = 'KayanDesk'
-$pkg = Get-ChildItem pkg -Filter $(if ($Edition -eq 'client') { 'KAYAN-DESK-Client-*.exe' } else { 'KAYAN-DESK-1*.exe' }) | Select-Object -First 1
+function Svc { Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' } }
+if ($Edition -eq 'client-upgrade') {
+  # what customers have today: the published 1.0.8, then the new one over it, the way the silent update does it
+  Start-Process (Get-ChildItem old -Filter '*.exe' | Select-Object -First 1).FullName '--silent-install'; Start-Sleep 45
+  Note 'published 1.0.8 customer edition: service running (for information)' $true "running: $([bool](Svc))"
+  Get-ChildItem "$env:ProgramFiles\KayanDesk" -Filter '*.exe' | ForEach-Object { Write-Host "  1.0.8 file: $($_.Name)" }
+  Shot 'client-1.0.8'; $script:n = 1
+}
+$pkg = Get-ChildItem pkg -Filter $(if ($Edition -like 'client*') { 'KAYAN-DESK-Client-*.exe' } else { 'KAYAN-DESK-1*.exe' }) | Select-Object -First 1
 $t0 = Get-Date
 $p = Start-Process $pkg.FullName '--silent-install' -PassThru
 $exe = $null
@@ -107,17 +115,16 @@ while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $exe) {
 Note 'install: service running' ([bool]$exe) "$exe after $([int]((Get-Date) - $t0).TotalSeconds) s"
 if (-not $exe) {
   Shot 'install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host
-  $dir = "$env:ProgramFiles\KayanDesk"; Get-ChildItem $dir | Out-String | Write-Host
-  if (-not (Test-Path "$dir\KayanDeskClient.exe")) { exit 1 }
-  # proves the cause: with the name the installer expects, the service must start
-  Get-Process 'KayanDesk*' | Stop-Process -Force; Start-Sleep 2
-  $exe = "$dir\KayanDesk.exe"; Move-Item "$dir\KayanDeskClient.exe" $exe -Force
-  Start-Process $exe '--install-service'; Start-Sleep 15
-  Note 'after the rename: service running' ([bool](Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' }))
+  Get-ChildItem "$env:ProgramFiles\KayanDesk" | Out-String | Write-Host; exit 1
 }
 Start-Sleep 8
 $dir = Split-Path $exe
-Note 'install: version' ((Get-Content "$dir\kayan-version.txt" -Raw).Trim() -eq '1.0.10')
+Note 'install: version' ((Get-Content "$dir\kayan-version.txt" -Raw).Trim() -eq '1.0.11')
+Note 'install: no leftover client exe' (-not (Test-Path "$dir\KayanDeskClient.exe"))
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\KayanDesk.lnk").TargetPath
+Note 'install: desktop shortcut opens a real file' ($lnk -and (Test-Path $lnk)) "$lnk"
+Note 'install: update task present' ([bool](Get-ScheduledTask -TaskName 'KAYAN DESK Update' -ErrorAction SilentlyContinue))
+Note 'install: edition flag right' ((Test-Path "$dir\kayan-client.flag") -eq ($Edition -like 'client*'))
 Get-Process 'KayanDesk*' -ErrorAction SilentlyContinue | Where-Object SessionId -ne 0 | Stop-Process -Force
 Start-Sleep 2
 if ($Edition -eq 'full') {
@@ -162,8 +169,9 @@ if ($Edition -eq 'full') {
   $null = Click '^لصق المعرّف' 'paste ID' 'paste'
   $field = { (@(Els | Where-Object { $_.type -eq 'role 42' }) | Sort-Object { $_.r.Y } | Select-Object -First 1).name }
   Note 'the field holds the pasted ID' ((& $field) -match '\d') (& $field)
-  Keys '^a'; Keys '{DEL}'; Note 'select all and Delete empties the field' (-not ((& $field) -match '\d')) (& $field); Shot 'after-delete'
-  if ((& $field) -match '\d') { Keys '{BACKSPACE}'; Note 'Backspace' (-not ((& $field) -match '\d')) (& $field) }
+  Keys '^a'; Shot 'select-all'; Keys '{DEL}'; Note 'select all and Delete empties the field' (-not ((& $field) -match '\d')) (& $field); Shot 'after-delete'
+  if ((& $field) -match '\d') { Keys '{BACKSPACE}'; Note 'Backspace' (-not ((& $field) -match '\d')) (& $field)
+    Keys '123'; Keys '^a'; Keys '{DEL}'; Note 'select all after typing' (-not ((& $field) -match '\d')) (& $field); Shot 'select-all-typed' }
   $null = Click '^كلمة مرور جديدة' 'new password'
   $null = Click 'طلب دعم كيان' 'support dialog' 'support'; Keys '{ESC}'
   $q = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$q); ClickAt ($q.Ri - 90) ($q.B - 26); Start-Sleep 1; Shot 'protection'
@@ -189,11 +197,14 @@ if ($Edition -eq 'full') {
   $null = Click '^English' 'switch to English' 'home-english-dark' 2500; Expect 'This device' 'English texts'
   $null = Click '^Settings' 'English settings' 'settings-english'
   $null = Click '^Light' 'light mode' 'settings-light'
-  Wheel -120; Shot 'settings-bottom'; $null = Click 'Previous home design' 'previous home design on' 'classic-on'
+  $null = Click '^Maximize' 'maximize in settings' 'settings-max' 1800
+  $null = Click 'Previous home design' 'previous home design on' 'classic-on'
   $null = Click '^Close settings' 'settings close' 'former-home' 2500; Dump 'former'
-  # back again: the former bar has no named gear button in every place, so set it the way the program stores it
-  $gear = Find '^Settings' 2; if ($gear) { ClickAt ($gear.r.X + $gear.r.Width / 2) ($gear.r.Y + $gear.r.Height / 2); Start-Sleep 2; Wheel -120; Shot 'former-settings'; $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2500 } else { Note 'previous home design off' $false 'no gear found' }
-  $null = Click '^Close settings' 'settings close again' 'home-english'
+  Gone '^View only' 'the former design has no mode tiles'
+  $null = Click '^Settings' 'former design: settings' 'former-settings' 2000
+  $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2000
+  $null = Click '^Close settings' 'settings close again' 'home-english'; Expect '^View only' 'the new design is back'
+  $null = Click '^Restore' 'restore window' '' 1800
   Globe 'language menu (English)'; $null = Click 'العربية' 'switch to Arabic' 'home-arabic' 2500
   foreach ($z in @(800, 600), @(1300, 800)) { [void][W]::SetWindowPos($script:h, [IntPtr]::Zero, 40, 40, $z[0], $z[1], 0x14); Start-Sleep 2; Shot "size-$($z[0])x$($z[1])" }
   $null = Click '^تكبير' 'maximize' 'maximized' 1800

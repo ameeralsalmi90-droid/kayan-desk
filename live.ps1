@@ -91,21 +91,39 @@ function Globe($step) {
 function Wheel($d) { $q = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$q); [void][W]::SetCursorPos([int](($q.L + $q.Ri) / 2), [int](($q.T + $q.B) / 2)); 1..12 | ForEach-Object { [W]::mouse_event(0x800, 0, 0, $d, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }; Start-Sleep 1 }
 function Expect($rx, $step) { Note $step ([bool](Find $rx 5)) $rx }
 function Gone($rx, $step) { Start-Sleep -Milliseconds 600; Note $step (-not (Find $rx 1)) $rx }
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class KB { [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type); }
+'@
+# like a real keyboard: SendKeys leaves out the scan codes that Flutter reads
+function Press([int[]]$vk) {
+  foreach ($v in $vk) { [KB]::keybd_event($v, [KB]::MapVirtualKey($v, 0), $(if ($v -eq 0x2E) { 1 } else { 0 }), [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+  [array]::Reverse($vk)
+  foreach ($v in $vk) { [KB]::keybd_event($v, [KB]::MapVirtualKey($v, 0), $(if ($v -eq 0x2E) { 3 } else { 2 }), [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+  Start-Sleep -Milliseconds 700
+}
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
 $app = 'KayanDesk'
 function Svc { Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' } }
-if ($Edition -eq 'client-upgrade') {
+function Procs($t) { Write-Host "  -- $t"; Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'kayan' } | ForEach-Object { Write-Host "  $($_.ProcessId) s$($_.SessionId) $($_.Name) | $($_.ExecutablePath) | $($_.CommandLine)" } }
+if ($Edition -like 'client-upgrade*') {
   # what customers have today: the published 1.0.8, then the new one over it, the way the silent update does it
   Start-Process (Get-ChildItem old -Filter '*.exe' | Select-Object -First 1).FullName '--silent-install'; Start-Sleep 45
   Note 'published 1.0.8 customer edition: service running (for information)' $true "running: $([bool](Svc))"
   Get-ChildItem "$env:ProgramFiles\KayanDesk" -Filter '*.exe' | ForEach-Object { Write-Host "  1.0.8 file: $($_.Name)" }
-  Shot 'client-1.0.8'; $script:n = 1
+  Shot 'client-1.0.8'; $script:n = 1; Procs 'after 1.0.8'
+  Note '1.0.8 update task present' ([bool](Get-ScheduledTask -TaskName 'KAYAN DESK Update' -ErrorAction SilentlyContinue))
+  if ($Edition -eq 'client-upgrade-closed') { Keys '{ENTER}'; Start-Sleep 5; Shot 'dialog-closed'; Procs 'after closing the message' }
 }
 $pkg = Get-ChildItem pkg -Filter $(if ($Edition -like 'client*') { 'KAYAN-DESK-Client-*.exe' } else { 'KAYAN-DESK-1*.exe' }) | Select-Object -First 1
 $t0 = Get-Date
-$p = Start-Process $pkg.FullName '--silent-install' -PassThru
+if ($Edition -eq 'client-upgrade') {
+  # the silent update task runs the installer as SYSTEM
+  $null = Register-ScheduledTask -TaskName 'live-upgrade' -Action (New-ScheduledTaskAction -Execute $pkg.FullName -Argument '--silent-install') -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest)
+  Start-ScheduledTask 'live-upgrade'
+} else { Start-Process $pkg.FullName '--silent-install' }
 $exe = $null
 while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $exe) {
   Start-Sleep 3
@@ -114,7 +132,7 @@ while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $exe) {
 }
 Note 'install: service running' ([bool]$exe) "$exe after $([int]((Get-Date) - $t0).TotalSeconds) s"
 if (-not $exe) {
-  Shot 'install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host
+  Shot 'install'; Procs 'after the failed install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host
   Get-ChildItem "$env:ProgramFiles\KayanDesk" | Out-String | Write-Host; exit 1
 }
 Start-Sleep 8
@@ -169,9 +187,9 @@ if ($Edition -eq 'full') {
   $null = Click '^لصق المعرّف' 'paste ID' 'paste'
   $field = { (@(Els | Where-Object { $_.type -eq 'role 42' }) | Sort-Object { $_.r.Y } | Select-Object -First 1).name }
   Note 'the field holds the pasted ID' ((& $field) -match '\d') (& $field)
-  Keys '^a'; Shot 'select-all'; Keys '{DEL}'; Note 'select all and Delete empties the field' (-not ((& $field) -match '\d')) (& $field); Shot 'after-delete'
+  Press 0x11, 0x41; Shot 'select-all'; Press 0x2E; Note 'select all and Delete empties the field' (-not ((& $field) -match '\d')) (& $field); Shot 'after-delete'
   if ((& $field) -match '\d') { Keys '{BACKSPACE}'; Note 'Backspace' (-not ((& $field) -match '\d')) (& $field)
-    Keys '123'; Keys '^a'; Keys '{DEL}'; Note 'select all after typing' (-not ((& $field) -match '\d')) (& $field); Shot 'select-all-typed' }
+    Keys '123'; Press 0x11, 0x41; Press 0x2E; Note 'select all after typing' (-not ((& $field) -match '\d')) (& $field); Shot 'select-all-typed' }
   $null = Click '^كلمة مرور جديدة' 'new password'
   $null = Click 'طلب دعم كيان' 'support dialog' 'support'; Keys '{ESC}'
   $q = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$q); ClickAt ($q.Ri - 90) ($q.B - 26); Start-Sleep 1; Shot 'protection'
@@ -199,9 +217,9 @@ if ($Edition -eq 'full') {
   $null = Click '^Light' 'light mode' 'settings-light'
   $null = Click '^Maximize' 'maximize in settings' 'settings-max' 1800
   $null = Click 'Previous home design' 'previous home design on' 'classic-on'
-  $null = Click '^Close settings' 'settings close' 'former-home' 2500; Dump 'former'
+  $null = Click '^Home$' 'former design: home' 'former-home' 2500; Dump 'former'
   Gone '^View only' 'the former design has no mode tiles'
-  $null = Click '^Settings' 'former design: settings' 'former-settings' 2000
+  $null = Click '^Settings$' 'former design: settings' 'former-settings' 2000
   $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2000
   $null = Click '^Close settings' 'settings close again' 'home-english'; Expect '^View only' 'the new design is back'
   $null = Click '^Restore' 'restore window' '' 1800

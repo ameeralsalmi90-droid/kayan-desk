@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [full, client, client-upgrade]
+        edition: [full, client, client-upgrade, client-upgrade-closed]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Get the 1.0.11 build
@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 51322074293 -R ${{ github.repository }} -n kayan-desk-windows-x64 -D pkg
-          if ('${{ matrix.edition }}' -eq 'client-upgrade') { gh release download v1.0.8 -R ${{ github.repository }} -p 'KAYAN-DESK-Client-*.exe' -D old }
+          if ('${{ matrix.edition }}' -like 'client-upgrade*') { gh release download v1.0.8 -R ${{ github.repository }} -p 'KAYAN-DESK-Client-*.exe' -D old }
           Get-FileHash pkg\*.exe | Format-Table Hash, Path -AutoSize | Out-String -Width 200
       - name: Install and click through
         shell: powershell

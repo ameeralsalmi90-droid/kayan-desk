@@ -55,6 +55,22 @@ void main() {
       await k.stop(t);
     });
   }
+  for (final (name, latest, seen, dpr) in [('new', '9.0.0', '', 1.5), ('done', '', '1.0.0', 1.5), ('none', '', '', 1.0)]) {
+    testWidgets('customer edition: $name', (t) async {
+      kdLatestVersion = () async => latest;
+      final k = Kd();
+      k.e.on['isIncomingOnly'] = (_) => true;
+      if (seen.isNotEmpty) k.flutterLocal['kd-seen-version'] = seen;
+      await k.start(t, size: Size(380 * dpr, 640 * dpr), dpr: dpr);
+      await t.pump(const Duration(seconds: 21));
+      await k.settle(t);
+      expect(find.textContaining('يتوفر الإصدار 9.0.0'), name == 'new' ? findsOneWidget : findsNothing);
+      expect(find.textContaining('تم التحديث إلى الإصدار'), name == 'done' ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+      if (name != 'none') await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/upd_customer_$name.png'));
+      await k.stop(t);
+    });
+  }
   testWidgets('newer, narrow window: no overflow', (t) async {
     final k = await open(t, '9.0.0', size: const Size(1200, 900));
     expect(next, findsOneWidget);

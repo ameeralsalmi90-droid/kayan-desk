@@ -739,7 +739,9 @@ bool kdNewer(String a, String b) {
 
 /// A quiet line in the bottom bar: a newer version is on its way, or this one was just installed.
 class KdUpdateNote extends StatefulWidget {
-  const KdUpdateNote({Key? key}) : super(key: key);
+  /// true = the customer edition's small window: a full-width gold strip above its footer
+  final bool side;
+  const KdUpdateNote({Key? key, this.side = false}) : super(key: key);
 
   @override
   State<KdUpdateNote> createState() => _KdUpdateNoteState();
@@ -775,12 +777,33 @@ class _KdUpdateNoteState extends State<KdUpdateNote> {
   @override
   Widget build(BuildContext context) => Obx(() => _line(context, kdNextVersion.value));
 
+  Widget _strip(String text, bool waiting) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        child: Material(
+          color: kdCardGold.withOpacity(0.14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: kdCardGold.withOpacity(0.75))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: waiting ? null : () => setState(() => _done = false),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              child: Row(children: [
+                KdIcon(waiting ? KdIcons.down : KdIcons.refresh, size: 17, color: kdCardGold, stroke: 1.9),
+                const SizedBox(width: 9),
+                Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w500, color: kdCardGold))),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _line(BuildContext context, String next) {
     if (next.isEmpty && !_done) return const SizedBox.shrink();
     final c = KdColors.of(context);
     final text = next.isNotEmpty
         ? kdT('يتوفر الإصدار $next · يُثبَّت تلقائياً', 'Version $next is out · installs by itself')
         : kdT('تم التحديث إلى الإصدار $kdVersion', 'Updated to version $kdVersion');
+    if (widget.side) return _strip(text, next.isNotEmpty);
     return Tooltip(
       message: next.isNotEmpty
           ? kdT('يُثبَّت بصمت خلال ساعات دون أي إجراء منك، وينتظر انتهاء جلسة الاتصال الجارية', 'Installs silently within hours; it waits for an open session to end')

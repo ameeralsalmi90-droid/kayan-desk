@@ -231,7 +231,7 @@ edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
   s = rep(s, '      if (!isOutgoingOnly) buildIDBoard(context),\n', '      if (!isOutgoingOnly) kdIdCard(),\n');
   s = rep(s, '      if (!isOutgoingOnly) buildPasswordBoard(context),\n', '      if (!isOutgoingOnly) kdSafetyNote(),\n');
   s = rep(s, '    if (isIncomingOnly) {\n      children.addAll([', '    if (isIncomingOnly && kdLegacyStatus) {\n      children.addAll([');
-  s = rep(s, '                Expanded(child: Container())\n', '                Expanded(child: Container()),\n                kdSideFooter(onSettings: isIncomingOnly ? null : () => DesktopTabPage.onAddSetting()),\n');
+  s = rep(s, '                Expanded(child: Container())\n', '                Expanded(child: Container()),\n                if (isIncomingOnly) const KdUpdateNote(side: true),\n                kdSideFooter(onSettings: isIncomingOnly ? null : () => DesktopTabPage.onAddSetting()),\n');
   return s;
 });
 edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                Icon(

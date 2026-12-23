@@ -9,6 +9,12 @@ public class W {
   [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,int d,UIntPtr e);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h,uint f);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P2 p);
+  [StructLayout(LayoutKind.Sequential)] public struct P2 { public int X,Y; }
+  // is this point really ours, or does another window cover it?
+  public static bool Ours(IntPtr h,int x,int y){ var p=new P2(); p.X=x; p.Y=y; return GetAncestor(WindowFromPoint(p),2)==h; }
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);
@@ -67,11 +73,20 @@ function Find($rx, $wait = 6) {
   } while ([DateTime]::Now -lt $t)
 }
 function ClickAt($x, $y) { [void][W]::SetCursorPos([int]$x, [int]$y); Start-Sleep -Milliseconds 120; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
-function Click($rx, $step, $shot = '', $pause = 1200) {
+function Click($rx, $step, $shot = '', $pause = 1200, [switch]$Big) {
   $e = Find $rx
+  if ($e -and $Big) { $e = @(Els | Where-Object { $_.name -match $rx } | Sort-Object { -$_.r.Width * $_.r.Height })[0] }
   if (-not $e) { Note $step $false "not found: $rx"; Dump "miss-$($script:n)"; Shot "miss"; return $false }
+  if (-not [W]::Ours($script:h, [int]($e.r.X + $e.r.Width / 2), [int]($e.r.Y + $e.r.Height / 2))) { Note $step $false 'covered by another window'; Shot 'covered'; return $false }
   ClickAt ($e.r.X + $e.r.Width / 2) ($e.r.Y + $e.r.Height / 2); Start-Sleep -Milliseconds $pause
   Note $step $true; if ($shot) { Shot $shot }; return $true
+}
+# the globe has no name of its own in the accessibility tree: it sits just left of the gear
+function Globe($step) {
+  $g = Find '^(الإعدادات|Settings|إغلاق الإعدادات|Close settings)$'
+  if (-not $g) { Note $step $false 'no gear'; Shot 'miss'; return }
+  $ar = [bool](Find '^هذا الجهاز$|^الاتصال$' 1); $x = if ($ar) { $g.r.X - 21 } else { $g.r.X + $g.r.Width + 21 }
+  ClickAt $x ($g.r.Y + $g.r.Height / 2); Start-Sleep 1; Note $step ([bool](Find 'English' 3)); Dump 'language'
 }
 function Expect($rx, $step) { Note $step ([bool](Find $rx 5)) $rx }
 function Gone($rx, $step) { Start-Sleep -Milliseconds 600; Note $step (-not (Find $rx 1)) $rx }
@@ -135,13 +150,14 @@ if ($Edition -eq 'full') {
   $null = Click '^مشاهدة فقط' 'mode: view only' 'mode-view'
   $null = Click '^نقل الملفات' 'mode: files' 'mode-files'
   $null = Click '^تحكم عن بعد' 'mode: control' 'mode-control'
-  $null = Click '^اتصال$' 'connect with an empty ID only focuses the field' 'connect-empty'
+  $null = Click '^اتصال$' 'connect with an empty ID only focuses the field' 'connect-empty' -Big
+  Note 'no session window opened' ([W]::Biggest([int[]]@(Get-Process 'KayanDesk*' | ForEach-Object Id)) -eq $script:h -and @(Get-Process KayanDesk).Count -le 4) "$(@(Get-Process KayanDesk).Count) processes"
   $null = Click 'المزيد من طرق الاتصال' 'connect menu opens' 'connect-menu'; Keys '{ESC}'
   $null = Click '^إظهار كلمة المرور' 'show password' '' 800
   Expect 'إخفاء كلمة المرور' 'password can be hidden again'
   $null = Click '^إخفاء كلمة المرور' 'hide password'
   $null = Click '^نسخ المعرّف' 'copy ID'
-  $clip = [System.Windows.Forms.Clipboard]::GetText(); Note 'clipboard holds an ID' ($clip -match '^\d{6,}$')
+  $clip = [System.Windows.Forms.Clipboard]::GetText(); Note 'clipboard holds an ID' ($clip -match '^\d{6,}$') "length $($clip.Length)"
   $null = Click '^لصق المعرّف' 'paste ID' 'paste'
   Keys '^a{DEL}'
   $null = Click '^كلمة مرور جديدة' 'new password'
@@ -152,19 +168,19 @@ if ($Edition -eq 'full') {
   $null = Click '^بطاقات' 'view: cards' 'cards'
   $null = Click '^قائمة' 'view: list' 'list'
   $null = Click 'بحث عن جهاز' 'search field'
-  Keys 'server'; Start-Sleep 1; Shot 'search'; Expect 'STORE-SERVER' 'search finds the device'; Gone 'BRANCH-01' 'search hides the others'
+  Keys 'server'; Start-Sleep 1; Shot 'search'; Expect 'STORE-SERVER' 'search finds the device'; Gone 'BRANCH-01.*demo@' 'search hides the others'
   Keys '^a{DEL}'; Keys '{ESC}'
   $null = Click '^المفضلة' 'tab: favourites' 'favourites'
   $null = Click '^دفتر العناوين' 'tab: address book' 'addressbook'
   $null = Click '^أجهزتي' 'nav: my devices' 'mydevices'
   $null = Click '^غرفة المتابعة' 'nav: monitoring' 'monitoring'
   $null = Click '^الاتصال$' 'nav: connect'
-  $null = Click '^الاعدادات' 'settings open' 'settings-general'; Dump 'settings'
+  $null = Click '^الإعدادات' 'settings open' 'settings-general'; Dump 'settings'
   $null = Click '^غامق' 'dark mode' 'settings-dark'
   foreach ($s in @('الأمان', 'security'), @('الشبكة', 'network'), @('العرض', 'display'), @('الحساب', 'account'), @('عن', 'about')) { $null = Click "^$($s[0])$" "settings: $($s[1])" "settings-$($s[1])" }
   $null = Click '^إغلاق الإعدادات' 'settings close' 'home-dark'
   $null = Click '^أجهزتي' 'dark: my devices' 'mydevices-dark'; $null = Click '^الاتصال$' 'nav: connect'
-  $null = Click '^اللغة' 'language menu' 'language'
+  Globe 'language menu'; Shot 'language'
   $null = Click '^English' 'switch to English' 'home-english-dark' 2500; Expect 'This device' 'English texts'
   $null = Click '^Settings' 'English settings' 'settings-english'
   $null = Click '^Light' 'light mode' 'settings-light'
@@ -173,7 +189,7 @@ if ($Edition -eq 'full') {
   # back again: the former bar has no named gear button in every place, so set it the way the program stores it
   $gear = Find '^Settings' 2; if ($gear) { ClickAt ($gear.r.X + $gear.r.Width / 2) ($gear.r.Y + $gear.r.Height / 2); Start-Sleep 2; Shot 'former-settings'; $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2500 } else { Note 'previous home design off' $false 'no gear found' }
   $null = Click '^Close settings' 'settings close again' 'home-english'
-  $null = Click '^Language' 'language menu (English)'; $null = Click 'العربية' 'switch to Arabic' 'home-arabic' 2500
+  Globe 'language menu (English)'; $null = Click 'العربية' 'switch to Arabic' 'home-arabic' 2500
   foreach ($z in @(800, 600), @(1300, 800)) { [void][W]::SetWindowPos($script:h, [IntPtr]::Zero, 40, 40, $z[0], $z[1], 0x14); Start-Sleep 2; Shot "size-$($z[0])x$($z[1])" }
   $null = Click '^تكبير' 'maximize' 'maximized' 1800
   $null = Click '^استعادة' 'restore'

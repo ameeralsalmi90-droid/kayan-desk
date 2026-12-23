@@ -33,20 +33,14 @@ Widget kdBrand() {
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Row(children: [
-      Container(
-        width: 36,
-        height: 36,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-        child: Image.asset('assets/icon.png'),
-      ),
+      Image.asset('assets/icon.png', width: 38, height: 38, filterQuality: FilterQuality.medium),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RichText(
+          Text.rich(
             textDirection: TextDirection.ltr,
-            text: const TextSpan(
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2.5),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.6),
+            const TextSpan(
               children: [
                 TextSpan(text: 'KAYAN ', style: TextStyle(color: Color(0xFFF1E4F8))),
                 TextSpan(text: 'DESK', style: TextStyle(color: kdGoldLight)),

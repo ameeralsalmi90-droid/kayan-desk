@@ -1,0 +1,259 @@
+  // ---------- KAYAN DESK home: the devices panel. Same tabs, model and actions as before ----------
+  static const _kdHomeTabs = [0, 1, 3]; // recent, favourites, address book; "my devices" shows them all
+  final Map<int, (int, String, bool, List<Peer>)> _kdKept = {};
+  Worker? _kdTopWatch;
+  int _kdArea = 0;
+
+  void _kdInit() {
+    _kdArea = kdTop.value == 1 ? 1 : 0;
+    _kdTopWatch = ever(kdTop, _kdAreaChanged);
+  }
+
+  // "connect" and "my devices" each keep their own tab, search text and selection
+  void _kdAreaChanged(int top) {
+    if (top == 2 || top == _kdArea || !kdNewUi()) return;
+    final model = gFFI.peerTabModel;
+    _kdKept[_kdArea] =
+        (model.currentTab, peerSearchText.value, model.multiSelectionMode, model.selectedPeers.toList());
+    _kdArea = top;
+    final signedIn = gFFI.userModel.isLogin && model.isVisibleEnabled[PeerTabIndex.ab.index];
+    final kept = _kdKept[top] ?? (top == 1 && signedIn ? PeerTabIndex.ab.index : model.currentTab, '', false, <Peer>[]);
+    model.setMultiSelectionMode(false);
+    peerSearchTextController.text = kept.$2;
+    peerSearchText.value = kept.$2;
+    handleTabSelection(kept.$1);
+    if (kept.$3) {
+      model.setMultiSelectionMode(true);
+      for (final p in kept.$4) {
+        if (!model.isPeerSelected(p.id)) model.select(p);
+      }
+    }
+  }
+
+  List<int> _kdTabs(PeerTabModel model) =>
+      model.visibleEnabledOrderedIndexs.where((t) => _kdArea == 1 || _kdHomeTabs.contains(t)).toList();
+
+  void _kdReorder(PeerTabModel model, int from, int to) {
+    final shown = _kdTabs(model), all = model.visibleEnabledOrderedIndexs;
+    if (from < 0 || from >= shown.length || to < 0 || to > shown.length) return;
+    model.reorder(all.indexOf(shown[from]), to == shown.length ? all.indexOf(shown.last) + 1 : all.indexOf(shown[to]));
+  }
+
+  String _kdTabIcon(int t) => const [KdIcons.history, KdIcons.star, KdIcons.radar, KdIcons.book, KdIcons.people][t];
+
+  String _kdTabName(PeerTabModel model, int t) => t == PeerTabIndex.recent.index
+      ? kdT('الجلسات الأخيرة', model.tabTooltip(t))
+      : t == PeerTabIndex.ab.index
+          ? kdT('دفتر العناوين', model.tabTooltip(t))
+          : model.tabTooltip(t);
+
+  Widget _kdBuild(BuildContext context) {
+    final model = Provider.of<PeerTabModel>(context);
+    final tabs = _kdTabs(model);
+    if (tabs.isNotEmpty && !tabs.contains(model.currentTab)) {
+      Future.delayed(Duration.zero, () {
+        final now = _kdTabs(model);
+        if (now.isNotEmpty && !now.contains(model.currentTab)) handleTabSelection(now.first);
+      });
+    }
+    return KdPanel(
+      child: LayoutBuilder(builder: (context, box) {
+        final side = box.maxWidth < 700 ? 8.0 : 19.5 / 1.5;
+        final twoRows = box.maxWidth < 560 && !model.multiSelectionMode; // the tabs get a row of their own
+        final tools = Row(
+            mainAxisSize: twoRows ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: _kdTools(context, model, box.maxWidth));
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 72 / 1.5,
+            child: model.multiSelectionMode
+                ? Padding(padding: EdgeInsets.symmetric(horizontal: side), child: _kdSelectionBar(context, model))
+                : Padding(
+                    padding: EdgeInsetsDirectional.only(start: 11.5, end: side - 2),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(child: visibleContextMenuListener(_kdSwitchBar(context, model, tabs, box.maxWidth))),
+                      if (!twoRows) Padding(padding: const EdgeInsets.only(top: 4), child: tools),
+                    ]),
+                  ),
+          ),
+          if (twoRows) Padding(padding: EdgeInsets.fromLTRB(side, 8, side, 0), child: SizedBox(height: 34, child: tools)),
+          SizedBox(height: twoRows ? 8 : 23 / 1.5),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 7),
+              child: tabs.isEmpty
+                  ? visibleContextMenuListener(KdEmpty(
+                      icon: KdIcons.list,
+                      text: kdT('كل القوائم مخفية. انقر بالزر الأيمن هنا لإظهارها.',
+                          'All lists are hidden. Right-click here to show them.')))
+                  : entries[tabs.contains(model.currentTab) ? model.currentTab : tabs.first].widget,
+            ),
+          ),
+        ]);
+      }),
+    );
+  }
+
+  Widget _kdSwitchBar(BuildContext context, PeerTabModel model, List<int> tabs, double width) {
+    final c = KdColors.of(context);
+    final showText = width >= 560 || tabs.length <= 2;
+    final roomy = width >= (_kdArea == 1 ? 1100 : 860);
+    var n = -1;
+    return ReorderableListView(
+      buildDefaultDragHandles: false,
+      scrollDirection: Axis.horizontal,
+      onReorder: (a, b) => _kdReorder(model, a, b),
+      children: tabs.map((t) {
+        final on = model.currentTab == t;
+        final color = on ? c.accentText : c.ink;
+        n++;
+        return ReorderableDragStartListener(
+          key: ValueKey(t),
+          index: n,
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(end: roomy ? 24 : 2),
+            child: Semantics(
+              button: true,
+              selected: on,
+              label: _kdTabName(model, t),
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: isOptionFixed(kOptionPeerTabIndex)
+                    ? null
+                    : () async {
+                        await handleTabSelection(t);
+                        if (_kdArea == 0) {
+                          await bind.setLocalFlutterOption(k: kOptionPeerTabIndex, v: t.toString());
+                        }
+                      },
+                child: KdUnderline(
+                  on: on,
+                  padding: EdgeInsets.fromLTRB(roomy ? 10.5 : 6, 8, roomy ? 10.5 : 6, 3),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    KdIcon(_kdTabIcon(t), size: 20.5, color: color),
+                    if (showText || on) ...[
+                      SizedBox(width: roomy ? 11 : 6),
+                      Text(_kdTabName(model, t),
+                          style: TextStyle(
+                              fontSize: roomy ? 16.8 : 14.5, fontWeight: FontWeight.w700, color: color, height: 1.2)),
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  List<Widget> _kdTools(BuildContext context, PeerTabModel model, double width) {
+    final c = KdColors.of(context);
+    final ab = model.currentTab == PeerTabIndex.ab.index, group = model.currentTab == PeerTabIndex.group.index;
+    Widget view(PeerUiType type, String icon, String label) => Obx(() {
+          final on = peerCardUiType.value == type;
+          return KdIconButton(
+            icon: icon,
+            label: label,
+            toggled: on,
+            color: on ? c.accentText : c.ink,
+            background: on ? c.select : null,
+            size: 21.5,
+            box: 42.6,
+            boxH: 33.3,
+            onTap: isOptionFixed(kOptionPeerCardUiType) ? null : () => _kdSetView(type),
+          );
+        });
+    return [
+      if (ab) _createRefresh(index: PeerTabIndex.ab, loading: gFFI.abModel.currentAbLoading),
+      if (group) _createRefresh(index: PeerTabIndex.group, loading: gFFI.groupModel.groupLoading),
+      if (_showWebConsole(model)) _openWebConsole(),
+      if (ab) _toggleTags(),
+      const SizedBox(width: 8),
+      KdSearchField(width: width >= 860 ? 232 : (width >= 640 ? 170 : 130)),
+      SizedBox(width: width >= 700 ? 16 : 6),
+      view(PeerUiType.list, KdIcons.list, translate('List')),
+      SizedBox(width: width >= 700 ? 2 : 0),
+      view(PeerUiType.grid, KdIcons.grid, kdT('بطاقات', 'Cards')),
+      // the list keeps these options in its header row
+      Obx(() => peerCardUiType.value == PeerUiType.list
+          ? const SizedBox.shrink()
+          : Builder(
+              builder: (context) => IconButton(
+                  tooltip: kdT('خيارات القائمة', 'List options'),
+                  iconSize: 18,
+                  color: c.accentText,
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: () => _kdListMenu(context)))),
+    ];
+  }
+
+  Future<void> _kdSetView(PeerUiType type) async {
+    peerCardUiType.value = type;
+    await bind.setLocalFlutterOption(k: kOptionPeerCardUiType, v: type.index.toString());
+  }
+
+  // select, refresh, small tiles and sorting: what the old icon row offered
+  Future<void> _kdListMenu(BuildContext context) async {
+    final model = gFFI.peerTabModel;
+    final box = context.findRenderObject() as RenderBox;
+    final at = box.localToGlobal(Offset(0, box.size.height));
+    final sortable = model.currentTab != PeerTabIndex.recent.index;
+    final picked = await showMenu<String>(
+      context: context,
+      position: kdMenuAt(context, at),
+      items: [
+        PopupMenuItem(
+            value: 'select',
+            height: 38,
+            enabled: model.currentTabCachedPeers.isNotEmpty,
+            child: Text(kdT('تحديد عدة أجهزة', 'Select several'))),
+        PopupMenuItem(value: 'reload', height: 38, child: Text(translate('Refresh'))),
+        CheckedPopupMenuItem(
+            value: 'tile',
+            height: 38,
+            enabled: !isOptionFixed(kOptionPeerCardUiType),
+            checked: peerCardUiType.value == PeerUiType.tile,
+            child: Text(kdT('مربعات صغيرة', 'Small tiles'))),
+        if (sortable) const PopupMenuDivider(),
+        if (sortable)
+          for (final s in PeerSortType.values)
+            CheckedPopupMenuItem(
+                value: 'sort:$s',
+                height: 38,
+                checked: peerSort.value == s,
+                child: Text('${kdT('ترتيب حسب', 'Sort by')}: ${translate(s)}')),
+      ],
+    );
+    if (picked == null) return;
+    if (picked == 'select') {
+      model.setMultiSelectionMode(true);
+    } else if (picked == 'reload') {
+      switch (model.currentTab) {
+        case 0:
+          bind.mainLoadRecentPeers();
+          break;
+        case 1:
+          bind.mainLoadFavPeers();
+          break;
+        case 2:
+          bind.mainLoadLanPeers();
+          break;
+        default:
+          entries[model.currentTab].load?.call();
+      }
+    } else if (picked == 'tile') {
+      _kdSetView(peerCardUiType.value == PeerUiType.tile ? PeerUiType.list : PeerUiType.tile);
+    } else if (picked.startsWith('sort:')) {
+      final s = picked.substring(5);
+      peerSort.value = s;
+      await bind.setLocalFlutterOption(k: kOptionPeerSorting, v: s);
+    }
+  }
+
+  Widget _kdSelectionBar(BuildContext context, PeerTabModel model) {
+    final c = KdColors.of(context);
+    return IconTheme(data: IconThemeData(color: c.accentText, size: 22), child: createMultiSelectionBar(model));
+  }
+

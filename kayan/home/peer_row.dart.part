@@ -1,0 +1,233 @@
+  // ---------- KAYAN DESK home: one device as a table row ----------
+  Widget _kdRow(BuildContext context, Peer peer) {
+    hideUsernameOnCard ??= bind.mainGetBuildinOption(key: kHideUsernameOnCard) == 'Y';
+    final c = KdColors.of(context);
+    final PeerTabModel tabModel = Provider.of(context);
+    final selected = tabModel.isPeerSelected(peer.id);
+    final host = hideUsernameOnCard == true
+        ? peer.hostname
+        : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
+    final name = peer.alias.isNotEmpty ? peer.alias : (peer.hostname.isNotEmpty ? peer.hostname : formatID(peer.id));
+    final colors = _frontN(peer.tags, 25).map((e) => gFFI.abModel.getCurrentAbTagColor(e)).toList();
+    final tip = [
+      if (host.isNotEmpty && host != name) host,
+      if (peer.tags.isNotEmpty) '${translate('Tags')}: ${peer.tags.join(', ')}',
+      if (_showNote(peer)) peer.note,
+    ].join('\n');
+    final id = Text(formatID(peer.id),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textDirection: TextDirection.ltr,
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: c.ink, height: 1.2));
+
+    Widget status(bool withText) => Obx(() {
+          final s = kdStatusOf(peer.id, peer.online);
+          final (Color color, String text) = switch (s) {
+            KdStatus.online => (c.online, kdT('متصل', 'Online')),
+            KdStatus.offline => (c.offline, kdT('غير متصل', 'Offline')),
+            KdStatus.unknown => (c.offline.withOpacity(0.7), kdT('الحالة غير معروفة', 'Status unknown')),
+          };
+          final dot = Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                  color: s == KdStatus.unknown ? Colors.transparent : color,
+                  border: Border.all(color: color, width: 1.6),
+                  shape: BoxShape.circle));
+          if (!withText) return Semantics(label: text, child: Tooltip(message: text, child: dot));
+          return Row(children: [
+            dot,
+            const SizedBox(width: 12),
+            Flexible(
+                child: Text(text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14.5, fontWeight: s == KdStatus.unknown ? FontWeight.w500 : FontWeight.w700, color: color, height: 1.2))),
+          ]);
+        });
+    Widget last(double size) => Obx(() {
+          kdTick.value;
+          return Text(kdAgo(kdLastConnected(peer.id)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: size, color: size < 14 ? c.muted : c.ink, height: 1.2));
+        });
+
+    return gestureDetector(
+      child: Material(
+        color: selected ? c.select : Colors.transparent,
+        child: InkWell(
+          // the surrounding detector handles clicks; this one only shows hover
+          onTap: null,
+          mouseCursor: SystemMouseCursors.basic,
+          child: Listener(
+            onPointerDown: (e) {
+              if (e.buttons == kSecondaryMouseButton && !tabModel.multiSelectionMode) {
+                final p = e.position;
+                _menuPos = kdMenuAt(context, p);
+                _showPeerMenu(peer.id);
+              }
+            },
+            child: LayoutBuilder(builder: (context, box) {
+              final k = KdColumns(box.maxWidth);
+              return Container(
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+                child: Row(children: [
+                  Expanded(
+                    flex: 444,
+                    child: Tooltip(
+                      message: tip,
+                      waitDuration: const Duration(milliseconds: 700),
+                      child: Row(children: [
+                        const SizedBox(width: 10),
+                        _kdPlatform(peer, c),
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.ink, height: 1.2)),
+                                if (!k.showLast)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                      if (!k.showStatusText) ...[status(false), const SizedBox(width: 6)],
+                                      if (!k.showId)
+                                        Text(formatID(peer.id),
+                                            textDirection: TextDirection.ltr,
+                                            style: TextStyle(fontSize: 12, color: c.muted, height: 1.2)),
+                                      if (!k.showId) const SizedBox(width: 8),
+                                      Flexible(child: last(12)),
+                                    ]),
+                                  ),
+                              ]),
+                        ),
+                        if (_shouldBuildPasswordIcon(peer))
+                          Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 8),
+                              child: Icon(Icons.key, size: 13, color: c.gold)),
+                        if (colors.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 14),
+                            child: SizedBox(
+                                width: 8.0 + 6 * math.min(colors.length, 6),
+                                height: 8,
+                                child: CustomPaint(painter: TagPainter(radius: 3, colors: colors))),
+                          ),
+                        const SizedBox(width: 8),
+                      ]),
+                    ),
+                  ),
+                  if (k.showId) Expanded(flex: 278, child: Align(alignment: AlignmentDirectional.centerStart, child: id)),
+                  if (k.showStatusText) Expanded(flex: 276, child: status(true)),
+                  if (k.showLast) Expanded(flex: 223, child: last(16)),
+                  SizedBox(
+                    width: k.tail,
+                    child: Row(children: [
+                      Expanded(child: _kdRowConnect(context, peer, c)),
+                      SizedBox(width: k.showLast ? 21 : 6),
+                      Obx(() {
+                        final on = kdFavs.contains(peer.id);
+                        return KdIconButton(
+                          icon: KdIcons.star,
+                          fill: on,
+                          toggled: on,
+                          label: translate(on ? 'Remove from Favorites' : 'Add to Favorites'),
+                          color: on ? c.gold : c.offline,
+                          size: 19.5,
+                          box: 32,
+                          stroke: 1.5,
+                          onTap: () => kdToggleFav(peer.id),
+                        );
+                      }),
+                      SizedBox(width: k.showLast ? 9 : 0),
+                      SizedBox(
+                        width: 34,
+                        child: tabModel.multiSelectionMode
+                            ? Center(child: checkBoxOrActionMoreLandscape(peer, isTile: false))
+                            : Builder(
+                                builder: (context) => Tooltip(
+                                  message: translate('More'),
+                                  excludeFromSemantics: true,
+                                  child: Semantics(
+                                    button: true,
+                                    label: '${translate('More')} $name',
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(6),
+                                      onTap: () {
+                                        final b = context.findRenderObject() as RenderBox;
+                                        final p = b.localToGlobal(Offset(b.size.width / 2, b.size.height));
+                                        _menuPos = kdMenuAt(context, p);
+                                        _showPeerMenu(peer.id);
+                                      },
+                                      child: SizedBox(
+                                          height: 30, child: Icon(Icons.more_horiz_rounded, size: 23, color: c.accentText)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      SizedBox(width: k.showLast ? 8.5 : 2),
+                    ]),
+                  ),
+                ]),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // a screen with the system's own mark in it
+  Widget _kdPlatform(Peer peer, KdColors c) {
+    final file = peer.platform == kPeerPlatformMacOS
+        ? 'mac'
+        : peer.platform == kPeerPlatformLinux
+            ? 'linux'
+            : peer.platform == kPeerPlatformAndroid
+                ? 'android'
+                : peer.platform.isEmpty
+                    ? ''
+                    : 'win';
+    return Semantics(
+      label: peer.platform,
+      child: Container(
+        width: 42,
+        height: 31.3,
+        decoration: BoxDecoration(color: c.select, borderRadius: BorderRadius.circular(6)),
+        child: Stack(alignment: Alignment.center, children: [
+          KdIcon(KdIcons.monitor, size: 24, color: c.accentText),
+          if (file.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4.6),
+              child: SvgPicture.asset('assets/$file.svg',
+                  width: 7, height: 7, colorFilter: ColorFilter.mode(c.accentText, BlendMode.srcIn)),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  // never greyed out for an offline or unknown device: trying was always possible
+  Widget _kdRowConnect(BuildContext context, Peer peer, KdColors c) => SizedBox(
+        height: 26,
+        child: TextButton(
+          style: TextButton.styleFrom(
+              backgroundColor: c.select,
+              foregroundColor: c.accentText,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 26),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+          onPressed: () => connectInPeerTab(context, peer, widget.tab),
+          child: Text(kdT('اتصال', 'Connect'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.2)),
+        ),
+      );
+

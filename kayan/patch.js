@@ -415,11 +415,11 @@ Future<void> setWindowsCmWindowBounds(Size size) async {
 `);
 
 // ---------- 14. 1.0.3: Arabic font, calmer device cards ----------
-const kdFont = ['Regular', 'Medium', 'SemiBold', 'Bold'].filter(w => fs.existsSync('flutter/assets/kayan-fonts/IBMPlexSansArabic-' + w + '.ttf'));
+const kdFont = ['Regular', 'Medium', 'Bold', 'ExtraBold'].filter(w => fs.existsSync('flutter/assets/kayan-fonts/Tajawal-' + w + '.ttf'));
 if (kdFont.includes('Regular')) {
-  const weights = { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 };
+  const weights = { Regular: 400, Medium: 500, Bold: 700, ExtraBold: 800 };
   edit('flutter/pubspec.yaml', s => rep(s, '\n  fonts:\n', '\n  fonts:\n    - family: KayanArabic\n      fonts:\n' +
-    kdFont.map(w => '        - asset: assets/kayan-fonts/IBMPlexSansArabic-' + w + '.ttf\n          weight: ' + weights[w] + '\n').join('')));
+    kdFont.map(w => '        - asset: assets/kayan-fonts/Tajawal-' + w + '.ttf\n          weight: ' + weights[w] + '\n').join('')));
   edit('flutter/lib/common.dart', s => {
     s = rep(s, '  static ThemeData lightTheme = ThemeData(\n', "  static ThemeData lightTheme = ThemeData(\n    fontFamily: 'KayanArabic',\n");
     s = rep(s, '  static ThemeData darkTheme = ThemeData(\n', "  static ThemeData darkTheme = ThemeData(\n    fontFamily: 'KayanArabic',\n");
@@ -427,7 +427,7 @@ if (kdFont.includes('Regular')) {
   });
   console.log('KAYAN font: ' + kdFont.join(', '));
 } else {
-  console.log('KAYAN font not downloaded: system font');
+  throw new Error('kayan/fonts is missing');
 }
 edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, 'width: 220, height: 140, child: visibilityChild', 'width: 250, height: 112, child: visibilityChild'));
 edit('flutter/lib/common/widgets/peer_card.dart', s => {
@@ -588,4 +588,6 @@ String kdPermLabel(IconData i, String fallback) {
     return x;
   });
 }
+// ---------- 18. the approved home screen ----------
+require('./patch-home.js')({ edit, rep, repRe });
 console.log('KAYAN DESK phase A patches applied');

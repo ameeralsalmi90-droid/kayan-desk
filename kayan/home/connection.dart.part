@@ -1,0 +1,207 @@
+  // ---------- KAYAN DESK home: built inside this state so it uses its own controllers and onConnect ----------
+  int _kdMode = 0; // 0 control, 1 view only, 2 files
+  bool _kdBusy = false;
+  final _kdCardKey = GlobalKey();
+  final _kdConnectKey = GlobalKey();
+
+  Future<void> _kdConnect() async {
+    if (_kdBusy) return;
+    if (_idController.id.isEmpty) {
+      _idFocusNode.requestFocus();
+      return;
+    }
+    setState(() => _kdBusy = true);
+    try {
+      // a second Enter or a quick double click within this time is the same request
+      await Future.wait([
+        Future.sync(() => connect(context, _idController.id,
+            isFileTransfer: _kdMode == 2, kdViewOnly: _kdMode == 1)),
+        Future.delayed(const Duration(milliseconds: 900)),
+      ]);
+    } finally {
+      if (mounted) setState(() => _kdBusy = false);
+    }
+  }
+
+  // fills the field only; it never connects
+  Future<void> _kdPaste() async {
+    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
+    if (t.isEmpty) return;
+    final v = formatID(t.split(RegExp(r'[\r\n]')).first.trim());
+    _idController.text = v;
+    _idFocusNode.requestFocus();
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _idEditingController.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
+    });
+  }
+
+  Widget _kdBuild(BuildContext context) {
+    final showDevice = !bind.isOutgoingOnly();
+    return Column(children: [
+      Expanded(
+        child: LayoutBuilder(builder: (context, box) {
+          final pad = box.maxWidth < 760 ? 8.0 : 19 / 1.5;
+          final stacked = box.maxWidth < 700 && showDevice;
+          const cardH = 329 / 1.5;
+          return Obx(() {
+            final onConnectTab = kdTop.value != 1;
+            final gapTop = box.maxHeight < 520 ? 10.0 : 28 / 1.5;
+            final gapMid = box.maxHeight < 520 ? 10.0 : 27 / 1.5;
+            final cardsH = stacked ? cardH * 2 + 10 : cardH;
+            final head = onConnectTab ? cardsH + gapMid : 44.0;
+            final needed = gapTop + head + (onConnectTab ? 230 : 180) + 12;
+            final connectPanel = KeyedSubtree(key: _kdConnectKey, child: _kdConnectPanel(context));
+            final device = KeyedSubtree(key: _kdCardKey, child: const KdDeviceCard());
+            return SingleChildScrollView(
+              child: SizedBox(
+                height: max(box.maxHeight, needed),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(pad, gapTop, pad, 22 / 1.5),
+                  child: Column(children: [
+                    Offstage(
+                      offstage: !onConnectTab,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: gapMid),
+                        child: SizedBox(
+                          height: cardsH,
+                          child: stacked
+                              ? Column(children: [
+                                  SizedBox(height: cardH, width: double.infinity, child: connectPanel),
+                                  const SizedBox(height: 10),
+                                  SizedBox(height: cardH, width: double.infinity, child: device),
+                                ])
+                              : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                  if (showDevice) Expanded(flex: 599, child: device),
+                                  if (showDevice) const SizedBox(width: 16 / 1.5),
+                                  Expanded(flex: 934, child: connectPanel),
+                                ]),
+                        ),
+                      ),
+                    ),
+                    if (!onConnectTab) SizedBox(height: 44, child: _kdDevicesTitle(context)),
+                    const Expanded(child: PeerTabPage()),
+                  ]),
+                ),
+              ),
+            );
+          });
+        }),
+      ),
+      // keeps asking the engine for the service state every second, as before
+      if (showDevice) const Offstage(offstage: true, child: OnlineStatusWidget()),
+    ]);
+  }
+
+  Widget _kdDevicesTitle(BuildContext context) {
+    final c = KdColors.of(context);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      KdIcon(KdIcons.monitor, size: 25, color: c.accentText),
+      const SizedBox(width: 10),
+      Text(kdT('أجهزتي', 'My devices'),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.ink, height: 1.2)),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(kdT('الأسماء والمجموعات ودفتر العناوين', 'Names, groups and address book'),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: c.muted)),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _kdConnectPanel(BuildContext context) {
+    final c = KdColors.of(context);
+    return KdPanel(
+      child: LayoutBuilder(builder: (context, box) {
+        final small = box.maxWidth < 460;
+        return Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(small ? 12 : 16, 15.7, small ? 12 : 18.7, 0),
+          child: Column(children: [
+            SizedBox(
+              height: 42.7,
+              child: Row(children: [
+                const SizedBox(width: 3.5),
+                if (!small) KdIcon(KdIcons.twoScreens, size: 32, boxW: 37, color: c.accentText, stroke: 1.35),
+                if (!small) const SizedBox(width: 12),
+                Expanded(
+                  child: Text(kdT('الاتصال بجهاز آخر', 'Connect to another device'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: small ? 18 : 22.5, fontWeight: FontWeight.w700, color: c.ink, height: 1.2)),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                      foregroundColor: c.accentText,
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      minimumSize: const Size(0, 36)),
+                  onPressed: () => kdSupportDialog(),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(kdT('طلب دعم كيان', 'KAYAN support'),
+                        style: TextStyle(fontSize: small ? 13.5 : 16, fontWeight: FontWeight.w600, height: 1.2)),
+                    const SizedBox(width: 11),
+                    KdIcon(KdIcons.headset, size: 26, color: c.accentText),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 24.3),
+            Padding(
+              padding: EdgeInsetsDirectional.only(start: small ? 0 : 5.5, end: small ? 0 : 10.6),
+              child: KdModeBar(value: _kdMode, onChanged: (v) => setState(() => _kdMode = v)),
+            ),
+            const SizedBox(height: 27.4),
+            SizedBox(
+              height: 66 / 1.5,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  flex: 624,
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    child: Obx(() => Container(
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                                color: _idInputFocused.value ? c.purple : c.fieldBorder,
+                                width: _idInputFocused.value ? 1.6 : 1),
+                          ),
+                          child: Row(children: [
+                            Expanded(
+                                child: Semantics(
+                                    label: kdT('معرّف الجهاز البعيد', 'Remote device ID'), child: _kdIdField(context))),
+                            KdIconButton(
+                                icon: KdIcons.paste,
+                                label: kdT('لصق المعرّف', 'Paste ID'),
+                                color: c.ink,
+                                size: 22.5,
+                                box: 38,
+                                onTap: _kdPaste),
+                            const SizedBox(width: 7),
+                          ]),
+                        )),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: small ? 420 : 238,
+                  child: KdConnectButton(busy: _kdBusy, onPressed: _kdConnect, onMore: (at) => _kdMoreMenu(context, at)),
+                ),
+              ]),
+            ),
+          ]),
+        );
+      }),
+    );
+  }
+
+  Future<void> _kdMoreMenu(BuildContext context, Offset at) async {
+    await mod_menu.showMenu(
+        context: context,
+        position: kdMenuAt(context, at),
+        items: _kdMoreItems(context),
+        elevation: 8);
+  }
+

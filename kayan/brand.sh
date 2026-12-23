@@ -19,7 +19,7 @@ for f in res/icon.ico res/tray-icon.ico flutter/windows/runner/resources/app_ico
 # KAYAN DESK logo, icon and file names inside the program
 cp kayan/logo.png flutter/assets/logo.png
 cp kayan/icon.png flutter/assets/icon.png
-cp kayan/icon.svg flutter/assets/icon.svg
+cp kayan/icon.svg kayan/icon-dark.svg flutter/assets/
 sed -i 's|"InternalName", "rustdesk"|"InternalName", "KayanDesk"|; s|"OriginalFilename", "rustdesk.exe"|"OriginalFilename", "KayanDesk.exe"|' "$RC"
 # KAYAN look: the same purple and gold as the other KAYAN systems (brand #4F1D63, #6B2A82; gold #D4A24C, #B07F2E)
 find flutter/lib -name '*.dart' -print0 | xargs -0 sed -i -E \
@@ -46,13 +46,9 @@ sed -i "s|  id = id.replaceAll(' ', '');|  id = id.replaceAll(RegExp(r'\\\\s'), 
 sed -i 's|textEditingValue.text.replaceAll(" ", "")|textEditingValue.text.replaceAll(RegExp(r"\\s"), "")|' flutter/lib/desktop/pages/connection_page.dart flutter/lib/mobile/pages/connection_page.dart
 ! grep -q "  id = id.replaceAll(' ', '');" flutter/lib/common.dart && ! grep -q 'textEditingValue.text.replaceAll(" ", "")' flutter/lib/desktop/pages/connection_page.dart || { echo "id strip patch failed"; exit 1; }
 # phase A: locked settings, safe defaults, no RustDesk leftovers, customer edition flag
-# IBM Plex Sans Arabic (SIL Open Font License) for every screen; optional: without it the system font is used
+# Tajawal (SIL Open Font License), the KAYAN identity font, bundled here: no download during the build
 mkdir -p flutter/assets/kayan-fonts
-for w in Regular Medium SemiBold Bold; do
-  curl -fsSL --retry 3 -o "flutter/assets/kayan-fonts/IBMPlexSansArabic-$w.ttf" \
-    "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-$w.ttf" \
-    || rm -f "flutter/assets/kayan-fonts/IBMPlexSansArabic-$w.ttf"
-done
+cp kayan/fonts/* flutter/assets/kayan-fonts/
 KD_SERVER="$SERVER" KD_PUBKEY="$PUBKEY" node kayan/patch.js
 grep -n "OVERWRITE_SETTINGS: RwLock\|HARD_SETTINGS: RwLock" "$CFG" | cut -c1-160
 echo "KAYAN DESK branding applied"

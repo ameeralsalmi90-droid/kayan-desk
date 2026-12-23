@@ -1,0 +1,34 @@
+
+// ---------- KAYAN DESK: "view only" is on before the session starts, or the session does not start ----------
+const String _kKdViewOnce = 'kd-view-once';
+
+// null = nothing to do, start as always. The mark says that WE turned view-only on for this device, so the next
+// control session turns it off again; a view-only the user saved by hand is never touched.
+Stream<EventToUI>? kdViewOnlyStart(
+    FFI ffi, SessionID sid, String id, bool want, Stream<EventToUI> Function() start) {
+  final marked = bind.mainGetPeerFlutterOptionSync(id: id, k: _kKdViewOnce) == 'Y';
+  if (!want && !marked) return null;
+  bool isOn() => bind.sessionGetToggleOptionSync(sessionId: sid, arg: kOptionToggleViewOnly);
+  Stream<EventToUI> run() async* {
+    try {
+      if (want && !isOn()) {
+        await bind.sessionToggleOption(sessionId: sid, value: kOptionToggleViewOnly);
+        await bind.sessionSetFlutterOption(sessionId: sid, k: _kKdViewOnce, v: 'Y');
+      } else if (!want) {
+        if (isOn()) await bind.sessionToggleOption(sessionId: sid, value: kOptionToggleViewOnly);
+        await bind.sessionSetFlutterOption(sessionId: sid, k: _kKdViewOnce, v: '');
+      }
+    } catch (e) {
+      debugPrint('view only: $e');
+    }
+    if (want && !isOn()) {
+      msgBox(sid, 'custom-nocancel-error', kdIsAr() ? 'مشاهدة فقط' : 'View only',
+          kdIsAr() ? 'تعذر تفعيل وضع المشاهدة، فلم تبدأ الجلسة.' : 'View only could not be turned on, so the session was not started.',
+          '', ffi.dialogManager);
+      return;
+    }
+    yield* start();
+  }
+
+  return run();
+}

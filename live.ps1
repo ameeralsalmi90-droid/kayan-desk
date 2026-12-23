@@ -88,6 +88,7 @@ function Globe($step) {
   $ar = [bool](Find '^هذا الجهاز$|^الاتصال$' 1); $x = if ($ar) { $g.r.X - 21 } else { $g.r.X + $g.r.Width + 21 }
   ClickAt $x ($g.r.Y + $g.r.Height / 2); Start-Sleep 1; Note $step ([bool](Find 'English' 3)); Dump 'language'
 }
+function Wheel($d) { $q = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$q); [void][W]::SetCursorPos([int](($q.L + $q.Ri) / 2), [int](($q.T + $q.B) / 2)); 1..12 | ForEach-Object { [W]::mouse_event(0x800, 0, 0, $d, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }; Start-Sleep 1 }
 function Expect($rx, $step) { Note $step ([bool](Find $rx 5)) $rx }
 function Gone($rx, $step) { Start-Sleep -Milliseconds 600; Note $step (-not (Find $rx 1)) $rx }
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
@@ -159,11 +160,15 @@ if ($Edition -eq 'full') {
   $null = Click '^نسخ المعرّف' 'copy ID'
   $clip = [System.Windows.Forms.Clipboard]::GetText(); Note 'clipboard holds an ID' ($clip -match '^\d{6,}$') "length $($clip.Length)"
   $null = Click '^لصق المعرّف' 'paste ID' 'paste'
-  Keys '^a{DEL}'
+  $field = { (@(Els | Where-Object { $_.type -eq 'role 42' }) | Sort-Object { $_.r.Y } | Select-Object -First 1).name }
+  Note 'the field holds the pasted ID' ((& $field) -match '\d') (& $field)
+  Keys '^a'; Keys '{DEL}'; Note 'select all and Delete empties the field' (-not ((& $field) -match '\d')) (& $field); Shot 'after-delete'
+  if ((& $field) -match '\d') { Keys '{BACKSPACE}'; Note 'Backspace' (-not ((& $field) -match '\d')) (& $field) }
   $null = Click '^كلمة مرور جديدة' 'new password'
   $null = Click 'طلب دعم كيان' 'support dialog' 'support'; Keys '{ESC}'
-  $null = Click 'تحقق من هوية المتصل' 'protection dialog' 'protection'; Expect 'حماية هذا الجهاز' 'protection dialog text'; Keys '{ESC}'
-  Gone '^حماية هذا الجهاز' 'protection dialog closes with Esc'
+  $q = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$q); ClickAt ($q.Ri - 90) ($q.B - 26); Start-Sleep 1; Shot 'protection'
+  Expect 'لا يدخل أحد إلا' 'protection dialog text'; Keys '{ESC}'
+  Gone 'لا يدخل أحد إلا' 'protection dialog closes with Esc'
   $null = Click '^الجلسات الأخيرة' 'tab: recent' 'recent'; Expect 'BRANCH-01' 'recent list shows devices'
   $null = Click '^بطاقات' 'view: cards' 'cards'
   $null = Click '^قائمة' 'view: list' 'list'
@@ -177,17 +182,17 @@ if ($Edition -eq 'full') {
   $null = Click '^الاتصال$' 'nav: connect'
   $null = Click '^الإعدادات' 'settings open' 'settings-general'; Dump 'settings'
   $null = Click '^غامق' 'dark mode' 'settings-dark'
-  foreach ($s in @('الأمان', 'security'), @('الشبكة', 'network'), @('العرض', 'display'), @('الحساب', 'account'), @('عن', 'about')) { $null = Click "^$($s[0])$" "settings: $($s[1])" "settings-$($s[1])" }
+  foreach ($s in @('الأمان', 'security'), @('الشاشة', 'display'), @('الحساب', 'account'), @('حول', 'about')) { $null = Click "^$($s[0])$" "settings: $($s[1])" "settings-$($s[1])" }
   $null = Click '^إغلاق الإعدادات' 'settings close' 'home-dark'
   $null = Click '^أجهزتي' 'dark: my devices' 'mydevices-dark'; $null = Click '^الاتصال$' 'nav: connect'
   Globe 'language menu'; Shot 'language'
   $null = Click '^English' 'switch to English' 'home-english-dark' 2500; Expect 'This device' 'English texts'
   $null = Click '^Settings' 'English settings' 'settings-english'
   $null = Click '^Light' 'light mode' 'settings-light'
-  $null = Click 'Previous home design' 'previous home design on'
+  Wheel -120; Shot 'settings-bottom'; $null = Click 'Previous home design' 'previous home design on' 'classic-on'
   $null = Click '^Close settings' 'settings close' 'former-home' 2500; Dump 'former'
   # back again: the former bar has no named gear button in every place, so set it the way the program stores it
-  $gear = Find '^Settings' 2; if ($gear) { ClickAt ($gear.r.X + $gear.r.Width / 2) ($gear.r.Y + $gear.r.Height / 2); Start-Sleep 2; Shot 'former-settings'; $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2500 } else { Note 'previous home design off' $false 'no gear found' }
+  $gear = Find '^Settings' 2; if ($gear) { ClickAt ($gear.r.X + $gear.r.Width / 2) ($gear.r.Y + $gear.r.Height / 2); Start-Sleep 2; Wheel -120; Shot 'former-settings'; $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2500 } else { Note 'previous home design off' $false 'no gear found' }
   $null = Click '^Close settings' 'settings close again' 'home-english'
   Globe 'language menu (English)'; $null = Click 'العربية' 'switch to Arabic' 'home-arabic' 2500
   foreach ($z in @(800, 600), @(1300, 800)) { [void][W]::SetWindowPos($script:h, [IntPtr]::Zero, 40, 40, $z[0], $z[1], 0x14); Start-Sleep 2; Shot "size-$($z[0])x$($z[1])" }
@@ -196,7 +201,7 @@ if ($Edition -eq 'full') {
   $null = Click '^إغلاق$' 'close to tray' '' 2500
   Note 'after close: window hidden, program still running' ((-not [W]::IsWindowVisible($script:h)) -and [bool](Get-Process $app -ErrorAction SilentlyContinue))
   Start-Process $exe; Start-Sleep 4
-  Note 'opens again from the shortcut' ([W]::IsWindowVisible($script:h)); Shot 'reopened'
+  Note 'opens again from the shortcut' ([W]::Biggest([int[]]@(Get-Process 'KayanDesk*' | ForEach-Object Id)) -ne [IntPtr]::Zero); Shot 'reopened'
 } else {
   Expect '\d{3}.\d{3}' 'client: shows the ID'
   Note 'client: no connect button' (-not (Find '^اتصال$' 1))

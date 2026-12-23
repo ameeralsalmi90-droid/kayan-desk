@@ -1,0 +1,56 @@
+diff --git a/src/relay_server.rs b/src/relay_server.rs
+index 0ec190a..d9e81e5 100644
+--- a/src/relay_server.rs
++++ b/src/relay_server.rs
+@@ -461,6 +461,23 @@ async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limit
+     }
+ }
+ 
++// KAYAN: some networks silently drop the first relay packet to the controlled device when it
++// has the usual size (90 bytes), and the session ends after 30 s without the accept window.
++// The first bytes of each direction go out in two packets; the byte stream stays the same.
++async fn send_first_split<S: StreamTrait + ?Sized>(
++    to: &mut S,
++    mut bytes: Bytes,
++    raw: bool,
++    first: &mut bool,
++) -> ResultType<()> {
++    if std::mem::take(first) && raw && bytes.len() > 1 {
++        let head = bytes.split_to(1);
++        to.send_raw(head).await?;
++        sleep(0.06).await;
++    }
++    to.send_raw(bytes).await
++}
++
+ async fn relay(
+     addr: SocketAddr,
+     stream: &mut impl StreamTrait,
+@@ -483,6 +500,9 @@ async fn relay(
+         (sb * DOWNGRADE_THRESHOLD_100.load(Ordering::SeqCst) as f64 / 100. / 1000.) as usize; // in bit/ms
+     let mut timer = interval(Duration::from_secs(3));
+     let mut last_recv_time = std::time::Instant::now();
++    // KAYAN: only a raw TCP pair may be split, a websocket message must stay whole
++    let raw = !stream.is_ws() && !peer.is_ws();
++    let (mut to_stream, mut to_peer) = (true, true);
+     loop {
+         tokio::select! {
+             res = peer.recv() => {
+@@ -498,7 +518,7 @@ async fn relay(
+                     total += nb;
+                     total_s += nb;
+                     if !bytes.is_empty() {
+-                        stream.send_raw(bytes.into()).await?;
++                        send_first_split(stream, bytes.into(), raw, &mut to_stream).await?;
+                     }
+                 } else {
+                     break;
+@@ -517,7 +537,7 @@ async fn relay(
+                     total += nb;
+                     total_s += nb;
+                     if !bytes.is_empty() {
+-                        peer.send_raw(bytes.into()).await?;
++                        send_first_split(peer.as_mut(), bytes.into(), raw, &mut to_peer).await?;
+                     }
+                 } else {
+                     break;

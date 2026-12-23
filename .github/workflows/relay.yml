@@ -1,0 +1,33 @@
+name: KAYAN DESK relay (hbbr)
+# Builds the public rustdesk-server 1.1.16 relay with first-packet.patch and tests it. Publishes nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [relay-fix]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with: { path: kayan, persist-credentials: false }
+      - name: Source at the 1.1.16 commit, with the patch
+        run: |
+          git init -q src && cd src
+          git fetch -q --depth 1 https://github.com/rustdesk/rustdesk-server 73523b31cfd25d77dee862e6fc9f5e1fb5e485ef
+          git checkout -q FETCH_HEAD && git submodule update --init --recursive --depth 1
+          git apply --check ../kayan/first-packet.patch && git apply ../kayan/first-packet.patch
+      - name: Build
+        working-directory: src
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq musl-tools
+          rustup toolchain install 1.90 --profile minimal -t x86_64-unknown-linux-musl
+          cargo +1.90 build --release --locked --bin hbbr --target x86_64-unknown-linux-musl
+          mkdir ../out && cp target/x86_64-unknown-linux-musl/release/hbbr ../out/ && cp LICENSE ../kayan/first-packet.patch ../out/
+          cd ../out && ./hbbr --version && sha256sum hbbr | tee hbbr.sha256
+      - name: Test
+        run: python3 kayan/tests/relay_test.py out/hbbr
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with: { name: hbbr-kayan, path: out }

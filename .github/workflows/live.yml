@@ -24,7 +24,7 @@ jobs:
           gh run download 51284985141 -R ${{ github.repository }} -n kayan-desk-windows-x64 -D pkg
           Get-FileHash pkg\*.exe | Format-Table Hash, Path -AutoSize | Out-String -Width 200
       - name: Install and click through
-        shell: pwsh
+        shell: powershell
         run: ./live.ps1 -Edition ${{ matrix.edition }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()

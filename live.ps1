@@ -1,4 +1,4 @@
-param([string]$Edition = 'full')
+﻿param([string]$Edition = 'full')
 $ErrorActionPreference = 'Continue'
 $out = "$PWD\out"; New-Item -ItemType Directory -Force $out | Out-Null
 Add-Type -AssemblyName Accessibility, System.Windows.Forms, System.Drawing
@@ -22,7 +22,7 @@ public class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
 }
 '@
-Add-Type -ReferencedAssemblies Accessibility, System.Collections, System.Runtime.InteropServices @'
+Add-Type -ReferencedAssemblies Accessibility @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using Accessibility;
 public class El { public string name; public string type; public int x,y,w,t; }
 public class A {
@@ -109,7 +109,7 @@ if ($Edition -eq 'full') {
   $cfg = "$env:APPDATA\$app\config"; New-Item -ItemType Directory -Force "$cfg\peers" | Out-Null
   $i = 0
   foreach ($d in 'BRANCH-01', 'BRANCH-02', 'BRANCH-03', 'STORE-SERVER', 'CASHIER-01') {
-    $i++; "password = []`n[options]`n[ui_flutter]`n[info]`nusername = 'demo'`nhostname = '$d'`nplatform = 'Windows'`n[transfer]`nwrite_jobs = []`nread_jobs = []`n" | Out-File "$cfg\peers\10000000$i.toml" -Encoding utf8NoBOM
+    $i++; [IO.File]::WriteAllText("$cfg\peers\10000000$i.toml", "password = []`n[options]`n[ui_flutter]`n[info]`nusername = 'demo'`nhostname = '$d'`nplatform = 'Windows'`n[transfer]`nwrite_jobs = []`nread_jobs = []`n")
   }
 }
 Start-Process $exe

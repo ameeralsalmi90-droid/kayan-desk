@@ -2,6 +2,7 @@
 // Everything that talks to the engine goes through the program's own models and handlers.
 // Sizes: the approved design is 1586 x 992 px at 150 %, so every length here is px / 1.5.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,10 +16,12 @@ import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:window_size/window_size.dart' as window_size;
 
 // ---------- the switch back to the previous design ----------
 const String kKdClassicUi = 'allow-kd-classic-ui';
@@ -59,44 +62,96 @@ class KdColors {
       required this.offline,
       required this.bar});
 
+  // light: KAYAN ERP kayan-auth.css (--ka-*). dark: KAYAN ZATKA app.css.
   static const light = KdColors(
-    bg: Color(0xFFF7F5FC),
+    bg: Color(0xFFF5EDF2),
     surface: Color(0xFFFFFFFF),
-    ink: Color(0xFF1F1230),
-    muted: Color(0xFF6B6673),
-    purple: Color(0xFF5B1A9A),
-    accentText: Color(0xFF4B1185),
-    select: Color(0xFFE9DCFA),
-    header: Color(0xFFF0E8FB),
-    border: Color(0xFFE6E0F1),
-    fieldBorder: Color(0xFFB7AEC6),
-    gold: Color(0xFFC98F12),
-    online: Color(0xFF14843D),
-    offline: Color(0xFF77737D),
+    ink: Color(0xFF2F1B35),
+    muted: Color(0xFF6B5870),
+    purple: Color(0xFF552966),
+    accentText: Color(0xFF552966),
+    select: Color(0xFFEFE3EC),
+    header: Color(0xFFF8F1F6),
+    border: Color(0xFFE6D6E1),
+    fieldBorder: Color(0xFFCDB9C8),
+    gold: Color(0xFFA8772E),
+    online: Color(0xFF155E37),
+    offline: Color(0xFF6B5870),
     bar: Color(0xFFFFFFFF),
   );
   static const dark = KdColors(
     bg: Color(0xFF120D16),
-    surface: Color(0xFF1C1523),
-    ink: Color(0xFFF1EBF6),
-    muted: Color(0xFFB0A6BA),
-    purple: Color(0xFF7C2FC0),
-    accentText: Color(0xFFCDB2FA),
-    select: Color(0xFF3A2558),
-    header: Color(0xFF281D36),
-    border: Color(0xFF35293F),
-    fieldBorder: Color(0xFF5F5170),
-    gold: Color(0xFFF2C75C),
-    online: Color(0xFF5BD38A),
-    offline: Color(0xFFA39AAC),
-    bar: Color(0xFF1A131F),
+    surface: Color(0xFF1B1520),
+    ink: Color(0xFFEFE9F2),
+    muted: Color(0xFFA99FB1),
+    purple: Color(0xFFA965CC),
+    accentText: Color(0xFFD2A8EA),
+    select: Color(0xFF2C1A36),
+    header: Color(0xFF211A27),
+    border: Color(0xFF322839),
+    fieldBorder: Color(0xFF5A4A66),
+    gold: Color(0xFFE2B462),
+    online: Color(0xFF6FD39A),
+    offline: Color(0xFFA99FB1),
+    bar: Color(0xFF1B1520),
   );
   static KdColors of(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? dark : light;
 }
 
-const Color kdCardGold = Color(0xFFFFD166);
-const LinearGradient kdBrandLine = LinearGradient(colors: [Color(0xFFE3A92F), Color(0xFF7C2FC0), Color(0xFF5B1A9A)]);
-const double kdRadius = 10;
+const Color kdCardGold = Color(0xFFF0C65A);
+const LinearGradient kdBrandLine = LinearGradient(colors: [Color(0xFFD9A45B), Color(0xFFF0C65A), Color(0xFFD9A45B)]);
+
+/// --ka-btn: every main button and the open tab of the KAYAN systems
+const LinearGradient kdBtnFill = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF6B3580), Color(0xFF3A183F), Color(0xFF2B103B)],
+    stops: [0, 0.6, 1]);
+const double kdRadius = 16;
+
+/// Main button look: plum fill, gold line at the bottom.
+BoxDecoration kdBtnBox(double radius) => BoxDecoration(
+    gradient: kdBtnFill,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: const [BoxShadow(color: Color(0x332B103B), blurRadius: 14, offset: Offset(0, 6))]);
+
+// ---------- window size: 30 % wider and 20 % taller than the old 800 x 600 ----------
+const Size kdWindow = Size(1040, 720);
+const String kKdWindowSize = 'kd-window-size';
+
+/// The enlarged window in screen pixels: same centre, never smaller than now, always inside the work area.
+Rect? kdGrown(Rect win, Rect area, double scale) {
+  final w = math.min(math.max(win.width, kdWindow.width * scale), area.width);
+  final h = math.min(math.max(win.height, kdWindow.height * scale), area.height);
+  if (w <= win.width && h <= win.height) return null;
+  final x = (win.center.dx - w / 2).clamp(area.left, area.right - w).toDouble();
+  final y = (win.center.dy - h / 2).clamp(area.top, area.bottom - h).toDouble();
+  return Rect.fromLTWH(x, y, w, h);
+}
+
+/// Once per computer; after that the size the user chooses is kept as before.
+Future<void> kdGrowWindowOnce() async {
+  if (!isWindows || !kdNewUi()) return;
+  final tag = '${kdWindow.width.toInt()}x${kdWindow.height.toInt()}';
+  try {
+    if (bind.getLocalFlutterOption(k: kKdWindowSize) == tag || await windowManager.isMaximized()) return;
+    final screen = await window_size.getCurrentScreen();
+    if (screen == null) return;
+    final pos = await windowManager.getPosition(ignoreDevicePixelRatio: true);
+    final size = await windowManager.getSize(ignoreDevicePixelRatio: true);
+    final to = kdGrown(pos & size, screen.visibleFrame, screen.scaleFactor);
+    if (to != null) {
+      await windowManager.setPosition(to.topLeft, ignoreDevicePixelRatio: true);
+      await windowManager.setSize(to.size, ignoreDevicePixelRatio: true);
+      await bind.setLocalFlutterOption(
+          k: windowFramePrefix + WindowType.Main.name,
+          v: LastWindowPosition(to.width, to.height, to.left, to.top, false, false).toString());
+    }
+    await bind.setLocalFlutterOption(k: kKdWindowSize, v: tag);
+  } catch (e) {
+    debugPrint('window size not changed: $e');
+  }
+}
 
 // ---------- line icons (drawn here, one stroke weight, no icon download) ----------
 class KdIcons {
@@ -248,7 +303,7 @@ class KdTopBar extends StatelessWidget {
   final DesktopTabController controller;
   const KdTopBar({Key? key, required this.controller}) : super(key: key);
 
-  static const double height = 74 / 1.5;
+  static const double height = 54;
 
   void _go(int i) {
     controller.jumpToByKey(kTabLabelHomePage);
@@ -390,7 +445,7 @@ class KdLogoArt extends StatelessWidget {
                 fontFamily: 'KayanArabic',
                 color: Colors.white,
                 fontSize: 23,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w800 /* logo */,
                 letterSpacing: 0.9,
                 height: 1)),
       );
@@ -568,9 +623,16 @@ class _KdHomeShellState extends State<KdHomeShell> {
   @override
   Widget build(BuildContext context) {
     final c = KdColors.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
     return Material(
       color: c.bg,
-      child: Column(children: [
+      child: Ink(
+          decoration: light
+              ? const BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFBF7FA), Color(0xFFF5EDF2)]))
+              : null,
+          child: Column(children: [
         widget.notices,
         Expanded(
           child: Obx(() => IndexedStack(
@@ -580,7 +642,7 @@ class _KdHomeShellState extends State<KdHomeShell> {
               )),
         ),
         const KdFooter(),
-      ]),
+      ])),
     );
   }
 }
@@ -592,9 +654,9 @@ class KdFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = KdColors.of(context);
     return Container(
-      height: 50 / 1.5,
+      height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
+      decoration: BoxDecoration(color: c.bar, border: Border(top: BorderSide(color: c.border))),
       child: Row(children: [
         Flexible(
           child: Tooltip(
@@ -820,7 +882,7 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(fontSize: 16.5, color: Colors.white, height: 1.2);
+    const label = TextStyle(fontSize: 15, color: Color(0xFFE9DCEB), height: 1.2);
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Consumer<ServerModel>(builder: (context, model, _) {
@@ -829,10 +891,12 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
         final hasOneTime = !byClick && !permanent;
         return ClipRRect(
           borderRadius: BorderRadius.circular(kdRadius),
-          child: CustomPaint(
+          child: LayoutBuilder(builder: (context, box) {
+            final more = ((box.maxHeight - 219.4) / 3).clamp(0.0, 8.0);
+            return CustomPaint(
             painter: KdCardPainter(rtl: Directionality.of(context) == TextDirection.rtl),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14.7, 24, 0),
+              padding: EdgeInsets.fromLTRB(24, 14.7 + more, 24, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SizedBox(
                   height: 34.7,
@@ -882,9 +946,12 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
                     ]),
                   ),
                 ),
-                const SizedBox(height: 13.3),
-                Container(height: 1, color: const Color(0x99FFFFFF)),
-                const SizedBox(height: 6.7),
+                SizedBox(height: 12.3 + more / 2),
+                Container(
+                    height: 1,
+                    decoration: const BoxDecoration(
+                        gradient: LinearGradient(colors: [Color(0x33F0C65A), Color(0xB3F0C65A), Color(0x33F0C65A)]))),
+                SizedBox(height: 7.7 + more / 2),
                 SizedBox(
                   height: 24,
                   child: Align(
@@ -925,7 +992,8 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
                 ),
               ]),
             ),
-          ),
+          );
+          }),
         );
       }),
     );
@@ -962,7 +1030,7 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
       icon: icon, label: label, onTap: onTap, color: Colors.white, size: size, box: 36, boxH: 30, hover: const Color(0x26FFFFFF));
 }
 
-/// Deep purple with thin gold waves in the top left corner. Still and drawn once.
+/// The plum panel of the KAYAN sign-in screens. Still and drawn once.
 class KdCardPainter extends CustomPainter {
   final bool rtl;
   const KdCardPainter({required this.rtl});
@@ -970,34 +1038,35 @@ class KdCardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    // the waves stay in the corner away from the title
+    // the arcs stay in the corner away from the title
     if (!rtl) {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
     }
+    // --ka-hero: plum 160deg, a gold light and two thin gold arcs from the top corner
     canvas.drawRect(
         rect,
         Paint()
           ..shader = const LinearGradient(
-              begin: Alignment.bottomRight,
-              end: Alignment.topLeft,
-              colors: [Color(0xFF26064A), Color(0xFF3F0D74), Color(0xFF6A22AE)],
-              stops: [0, 0.55, 1]).createShader(rect));
+              begin: Alignment(0.35, -1),
+              end: Alignment(-0.35, 1),
+              colors: [Color(0xFF552966), Color(0xFF3A183F), Color(0xFF2B103B), Color(0xFF22092F)],
+              stops: [0, 0.38, 0.75, 1]).createShader(rect));
+    canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = const RadialGradient(
+              center: Alignment.topLeft, radius: 1.5, colors: [Color(0x2EF0C65A), Color(0x00F0C65A)]).createShader(rect));
     canvas.save();
     canvas.clipRect(rect);
-    for (var i = 0; i < 16; i++) {
-      final t = i / 15;
-      final p = Path()
-        ..moveTo(-1, 47 + 56 * t)
-        ..cubicTo(90 - 60 * t, 60 + 2 * t, 120 - 40 * t, 44 + 6 * t, 202 - 110 * t, -1);
-      canvas.drawPath(
-          p,
+    for (final (r, a) in const [(0.30, 0x66), (0.40, 0x47), (0.52, 0x33)]) {
+      canvas.drawCircle(
+          Offset.zero,
+          size.width * r,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.7
-            ..shader = const RadialGradient(
-                    center: Alignment(-0.45, -0.52), radius: 0.62, colors: [Color(0xE6F7C96A), Color(0x8CE2A98F)])
-                .createShader(rect));
+            ..strokeWidth = 1
+            ..color = const Color(0xFFF0C65A).withAlpha(a));
     }
     canvas.restore();
   }
@@ -1010,7 +1079,8 @@ class KdCardPainter extends CustomPainter {
 class KdPanel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  const KdPanel({Key? key, required this.child, this.padding = EdgeInsets.zero}) : super(key: key);
+  final bool strip; // the gold strip on top of the KAYAN cards
+  const KdPanel({Key? key, required this.child, this.padding = EdgeInsets.zero, this.strip = false}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -1018,107 +1088,147 @@ class KdPanel extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-          color: c.surface, borderRadius: BorderRadius.circular(kdRadius), border: Border.all(color: c.border)),
-      child: child,
+          color: c.surface,
+          borderRadius: BorderRadius.circular(kdRadius),
+          border: Border.all(color: c.border),
+          boxShadow: Theme.of(context).brightness == Brightness.dark
+              ? null
+              : const [BoxShadow(color: Color(0x142B103B), blurRadius: 18, offset: Offset(0, 6))]),
+      child: strip
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(kdRadius - 1),
+              child: Stack(children: [
+                Positioned.fill(child: child),
+                const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 3.5,
+                    child: DecoratedBox(decoration: BoxDecoration(gradient: kdBrandLine))),
+              ]))
+          : child,
     );
   }
 }
 
-/// remote control / view only / files: three equal parts
+/// remote control / view only / files: three tiles, the open one like the open tab of the KAYAN systems
 class KdModeBar extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
   const KdModeBar({Key? key, required this.value, required this.onChanged}) : super(key: key);
 
+  static const double height = 64;
+
   @override
   Widget build(BuildContext context) {
     final c = KdColors.of(context);
     final items = [
-      (KdIcons.cursor, kdT('تحكم عن بعد', 'Remote control')),
-      (KdIcons.eye, kdT('مشاهدة فقط', 'View only')),
-      (KdIcons.folder, kdT('نقل الملفات', 'File transfer')),
+      (KdIcons.cursor, kdT('تحكم عن بعد', 'Remote control'), kdT('الشاشة ولوحة المفاتيح', 'Screen and keyboard')),
+      (KdIcons.eye, kdT('مشاهدة فقط', 'View only'), kdT('متابعة دون تدخّل', 'Watch, no control')),
+      (KdIcons.folder, kdT('نقل الملفات', 'File transfer'), kdT('إرسال واستقبال', 'Send and receive')),
     ];
     return SizedBox(
-      height: 65 / 1.5,
+      height: height,
       child: LayoutBuilder(builder: (context, box) {
-        final small = box.maxWidth < 400;
+        final gap = box.maxWidth < 480 ? 6.0 : 10.0;
+        final each = (box.maxWidth - 2 * gap) / 3;
+        final stacked = each < 150; // icon above the name
         return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < 3; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                inMutuallyExclusiveGroup: true,
-                selected: value == i,
-                label: items[i].$2,
-                excludeSemantics: true,
-                child: Material(
-                  color: value == i ? c.select : c.surface,
-                  shape: _SegmentBorder(
-                      first: i == 0, last: i == 2, color: value == i ? c.purple.withOpacity(0.65) : c.fieldBorder),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    focusColor: c.purple.withOpacity(0.18),
-                    onTap: () => onChanged(i),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(end: small ? 0 : 13),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        if (!small) ...[
-                          KdIcon(items[i].$1, size: 24, color: value == i ? c.accentText : c.ink),
-                          const SizedBox(width: 13),
-                        ],
-                        Flexible(
-                          child: Text(items[i].$2,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: small ? 13.5 : 16.5,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                  color: value == i ? c.accentText : c.ink)),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) SizedBox(width: gap),
+            Expanded(child: _tile(c, items[i], value == i, stacked, () => onChanged(i))),
+          ],
         ]);
       }),
     );
   }
-}
 
-class _SegmentBorder extends ShapeBorder {
-  final bool first, last;
-  final Color color;
-  const _SegmentBorder({required this.first, required this.last, required this.color});
-
-  RRect _r(Rect rect, TextDirection? d) {
-    const r = Radius.circular(12);
-    final rtl = d == TextDirection.rtl;
-    final right = rtl ? first : last, left = rtl ? last : first;
-    return RRect.fromRectAndCorners(rect.deflate(0.5),
-        topRight: right ? r : Radius.zero,
-        bottomRight: right ? r : Radius.zero,
-        topLeft: left ? r : Radius.zero,
-        bottomLeft: left ? r : Radius.zero);
+  Widget _tile(KdColors c, (String, String, String) it, bool on, bool stacked, VoidCallback onTap) {
+    final name = Text(it.$2,
+        maxLines: 1,
+        style: TextStyle(
+            fontSize: stacked ? 13.5 : 16, fontWeight: FontWeight.w500, height: 1.2, color: on ? Colors.white : c.ink));
+    final icon = KdIcon(it.$1, size: stacked ? 20 : 21, color: on ? kdCardGold : c.accentText, stroke: 1.4);
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: on,
+      label: it.$2,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: on ? const [BoxShadow(color: Color(0x332B103B), blurRadius: 12, offset: Offset(0, 5))] : null),
+        child: Material(
+          color: c.header,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14), side: on ? BorderSide.none : BorderSide(color: c.border)),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: on ? const BoxDecoration(gradient: kdBtnFill) : null,
+            child: InkWell(
+              focusColor: on ? const Color(0x40FFFFFF) : c.purple.withOpacity(0.18),
+              hoverColor: on ? const Color(0x14FFFFFF) : c.select,
+              onTap: onTap,
+              child: Stack(children: [
+                Positioned.fill(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: stacked ? 6 : 12),
+                    child: stacked
+                        ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            icon,
+                            const SizedBox(height: 5),
+                            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: name)),
+                          ])
+                        : Row(children: [
+                            Container(
+                                width: 38,
+                                height: 38,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                    color: on ? const Color(0x1FFFFFFF) : c.surface,
+                                    borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(color: on ? const Color(0x59F0C65A) : c.border)),
+                                child: icon),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      name,
+                                      const SizedBox(height: 5),
+                                      Text(it.$3,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w400,
+                                              height: 1.2,
+                                              color: on ? const Color(0xFFE9DCEB) : c.muted)),
+                                    ]),
+                              ),
+                            ),
+                          ]),
+                  ),
+                ),
+                if (on)
+                  const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 3,
+                      child: DecoratedBox(decoration: BoxDecoration(gradient: kdBrandLine))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_r(rect, textDirection));
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_r(rect, textDirection));
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) => canvas.drawRRect(
-      _r(rect, textDirection),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = color);
-  @override
-  ShapeBorder scale(double t) => this;
 }
 
 /// Connect button with the former arrow menu at its far end.
@@ -1135,15 +1245,22 @@ class KdConnectButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = KdColors.of(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return SizedBox(
-      height: 65 / 1.5,
+    return Opacity(
+      opacity: busy ? 0.7 : 1,
+      child: DecoratedBox(
+      decoration: kdBtnBox(12),
       child: Material(
-        color: busy ? c.purple.withOpacity(0.6) : c.purple,
-        borderRadius: BorderRadius.circular(7),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: Stack(children: [
+          const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 3,
+              child: DecoratedBox(decoration: BoxDecoration(gradient: kdBrandLine))),
           Positioned.fill(
             child: Semantics(
               button: true,
@@ -1164,7 +1281,7 @@ class KdConnectButton extends StatelessWidget {
                     const SizedBox.shrink(),
                   if (busy) const SizedBox(width: 10),
                   if (!busy && rtl) ...const [
-                    KdIcon(KdIcons.arrow, size: 21, color: Colors.white, stroke: 1.9),
+                    KdIcon(KdIcons.arrow, size: 20, color: kdCardGold, stroke: 1.6),
                     SizedBox(width: 13),
                   ],
                   Text(busy ? kdT('جارٍ الاتصال…', 'Connecting…') : kdT('اتصال', 'Connect'),
@@ -1172,7 +1289,7 @@ class KdConnectButton extends StatelessWidget {
                   if (!busy && !rtl) ...[
                     const SizedBox(width: 13),
                     Transform.scale(
-                        scaleX: -1, child: const KdIcon(KdIcons.arrow, size: 21, color: Colors.white, stroke: 1.9)),
+                        scaleX: -1, child: const KdIcon(KdIcons.arrow, size: 20, color: kdCardGold, stroke: 1.6)),
                   ],
                     ]),
                   ),
@@ -1196,7 +1313,7 @@ class KdConnectButton extends StatelessWidget {
                     onTap: () => _menuBelow(context),
                     child: const SizedBox(
                       width: 26,
-                      child: Center(child: KdIcon(KdIcons.chevron, size: 11, color: Color(0xCCFFFFFF), stroke: 2.4)),
+                      child: Center(child: KdIcon(KdIcons.chevron, size: 12, color: kdCardGold, stroke: 2)),
                     ),
                   ),
                 ),
@@ -1204,6 +1321,7 @@ class KdConnectButton extends StatelessWidget {
             ),
           ),
         ]),
+      ),
       ),
     );
   }
@@ -1285,8 +1403,8 @@ class KdColumns {
   static const double actions = 288 / 1.5;
   static const double actionsSmall = 152;
   double get tail => width >= 700 ? actions : actionsSmall;
-  double get rowHeight => showLast ? 61.5 / 1.5 : 50;
-  static const double headerHeight = 47 / 1.5;
+  double get rowHeight => showLast ? 44 : 50;
+  static const double headerHeight = 32;
 }
 
 class KdListHeader extends StatelessWidget {
@@ -1299,12 +1417,12 @@ class KdListHeader extends StatelessWidget {
     Widget t(String s) => Text(s,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink, height: 1.2));
+        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.muted, height: 1.2));
     return LayoutBuilder(builder: (context, box) {
       final k = KdColumns(box.maxWidth);
       return Container(
         height: KdColumns.headerHeight,
-        decoration: BoxDecoration(color: c.header, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(color: c.header, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.border)),
         child: Row(children: [
           Expanded(
               flex: 444,
@@ -1354,13 +1472,18 @@ class KdEmpty extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
-              width: 52,
-              height: 52,
+              width: 60,
+              height: 60,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: c.select, shape: BoxShape.circle),
-              child: KdIcon(icon, size: 24, color: c.accentText)),
-          const SizedBox(height: 10),
-          Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, color: c.muted, height: 1.6)),
+              decoration: BoxDecoration(color: c.header, shape: BoxShape.circle, border: Border.all(color: kdCardGold, width: 1.2)),
+              child: KdIcon(icon, size: 26, color: c.accentText, stroke: 1.4)),
+          const SizedBox(height: 12),
+          Text(text.split('\n').first,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500, color: c.ink, height: 1.5)),
+          if (text.contains('\n'))
+            Text(text.substring(text.indexOf('\n') + 1),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.muted, height: 1.6)),
           if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
         ]),
       ),
@@ -1461,7 +1584,7 @@ class KdMonitoringPage extends StatelessWidget {
                       width: 60,
                       height: 60,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.select, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: c.header, shape: BoxShape.circle, border: Border.all(color: kdCardGold, width: 1.2)),
                       child: KdIcon(KdIcons.grid, size: 28, color: c.accentText)),
                 ),
                 const SizedBox(height: 14),
@@ -1478,15 +1601,18 @@ class KdMonitoringPage extends StatelessWidget {
                 need(kdT('موافقة أصحاب الأجهزة التي ستُتابع', 'Consent from the owners of the monitored devices')),
                 const SizedBox(height: 16),
                 Center(
-                  child: FilledButton(
+                  child: DecoratedBox(
+                    decoration: kdBtnBox(12),
+                    child: FilledButton(
                     style: FilledButton.styleFrom(
-                        backgroundColor: c.purple,
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(180, 42),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                     onPressed: () => kdSupportDialog(monitoring: true),
                     child: Text(kdT('تجهيز طلب التفعيل', 'Prepare a request')),
-                  ),
+                  )),
                 ),
               ]),
             ),
@@ -1524,10 +1650,10 @@ class _KdSearchFieldState extends State<KdSearchField> {
   Widget build(BuildContext context) {
     final c = KdColors.of(context);
     OutlineInputBorder line(Color color, [double w = 1]) =>
-        OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: color, width: w));
+        OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: color, width: w));
     return SizedBox(
       width: widget.width,
-      height: 46 / 1.5,
+      height: 34,
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -1565,7 +1691,7 @@ class _KdSearchFieldState extends State<KdSearchField> {
             suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             border: line(c.fieldBorder),
             enabledBorder: line(c.fieldBorder),
-            focusedBorder: line(c.purple, 1.6),
+            focusedBorder: line(const Color(0xFFD9A45B), 1.6),
           ),
         ),
       ),

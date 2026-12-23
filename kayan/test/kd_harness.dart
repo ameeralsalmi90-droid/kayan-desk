@@ -100,7 +100,7 @@ class Kd {
         'offlines': q.where((x) => !online.contains(x)).join(',')
       }));
 
-  Future<void> start(WidgetTester t, {Size size = const Size(1586, 992), double dpr = 1.5, bool dark = false, double textScale = 1, bool classic = false, String password = 'demo26'}) async {
+  Future<void> start(WidgetTester t, {Size size = const Size(1560, 1080), double dpr = 1.5, bool dark = false, double textScale = 1, bool classic = false, String password = 'demo26'}) async {
     isTest = true;
     desktopType = null; // the main type starts endless timers in the models: set after they are built
     if (classic) local[kKdClassicUi] = 'Y';

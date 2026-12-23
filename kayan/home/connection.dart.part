@@ -43,7 +43,7 @@
         child: LayoutBuilder(builder: (context, box) {
           final pad = box.maxWidth < 760 ? 8.0 : 19 / 1.5;
           final stacked = box.maxWidth < 700 && showDevice;
-          const cardH = 329 / 1.5;
+          final cardH = box.maxHeight >= 600 ? 240.0 : 219.4;
           return Obx(() {
             final onConnectTab = kdTop.value != 1;
             final gapTop = box.maxHeight < 520 ? 10.0 : 28 / 1.5;
@@ -114,22 +114,27 @@
   Widget _kdConnectPanel(BuildContext context) {
     final c = KdColors.of(context);
     return KdPanel(
+      strip: true,
       child: LayoutBuilder(builder: (context, box) {
         final small = box.maxWidth < 460;
+        final more = ((box.maxHeight - 217.4) / 3).clamp(0.0, 8.0);
         return Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(small ? 12 : 16, 15.7, small ? 12 : 18.7, 0),
+          padding: EdgeInsetsDirectional.fromSTEB(small ? 12 : 18, 14 + more, small ? 12 : 18, 0),
           child: Column(children: [
             SizedBox(
-              height: 42.7,
+              height: 40,
               child: Row(children: [
                 const SizedBox(width: 3.5),
                 if (!small) KdIcon(KdIcons.twoScreens, size: 32, boxW: 37, color: c.accentText, stroke: 1.35),
                 if (!small) const SizedBox(width: 12),
                 Expanded(
-                  child: Text(kdT('الاتصال بجهاز آخر', 'Connect to another device'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: small ? 18 : 22.5, fontWeight: FontWeight.w700, color: c.ink, height: 1.2)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(kdT('الاتصال بجهاز آخر', 'Connect to another device'),
+                        maxLines: 1,
+                        style: TextStyle(fontSize: small ? 18 : 22, fontWeight: FontWeight.w500, color: c.ink, height: 1.2)),
+                  ),
                 ),
                 TextButton(
                   style: TextButton.styleFrom(
@@ -146,14 +151,11 @@
                 ),
               ]),
             ),
-            const SizedBox(height: 24.3),
-            Padding(
-              padding: EdgeInsetsDirectional.only(start: small ? 0 : 5.5, end: small ? 0 : 10.6),
-              child: KdModeBar(value: _kdMode, onChanged: (v) => setState(() => _kdMode = v)),
-            ),
-            const SizedBox(height: 27.4),
+            SizedBox(height: 11 + more),
+            KdModeBar(value: _kdMode, onChanged: (v) => setState(() => _kdMode = v)),
+            SizedBox(height: 15 + more),
             SizedBox(
-              height: 66 / 1.5,
+              height: 48,
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(
                   flex: 624,
@@ -163,10 +165,12 @@
                     child: Obx(() => Container(
                           decoration: BoxDecoration(
                             color: c.surface,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: _idInputFocused.value ? c.purple : c.fieldBorder,
-                                width: _idInputFocused.value ? 1.6 : 1),
+                                color: _idInputFocused.value ? const Color(0xFFD9A45B) : c.fieldBorder, width: 1.4),
+                            boxShadow: _idInputFocused.value
+                                ? const [BoxShadow(color: Color(0x47F0C65A), spreadRadius: 3.5)]
+                                : null,
                           ),
                           child: Row(children: [
                             Expanded(

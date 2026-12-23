@@ -33,7 +33,7 @@ Widget kdBrand() {
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Row(children: [
-      Image.asset('assets/icon.png', width: 38, height: 38, filterQuality: FilterQuality.medium),
+      SvgPicture.asset('assets/icon-dark.svg', width: 38, height: 38),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

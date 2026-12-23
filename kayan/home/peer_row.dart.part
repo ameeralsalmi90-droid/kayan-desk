@@ -18,7 +18,7 @@
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textDirection: TextDirection.ltr,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: c.ink, height: 1.2));
+        style: TextStyle(fontSize: 15.5, color: c.ink, height: 1.2));
 
     Widget status(bool withText) => Obx(() {
           final s = kdStatusOf(peer.id, peer.online);
@@ -28,23 +28,32 @@
             KdStatus.unknown => (c.offline.withOpacity(0.7), kdT('الحالة غير معروفة', 'Status unknown')),
           };
           final dot = Container(
-              width: 10,
-              height: 10,
+              width: 8,
+              height: 8,
               decoration: BoxDecoration(
                   color: s == KdStatus.unknown ? Colors.transparent : color,
                   border: Border.all(color: color, width: 1.6),
                   shape: BoxShape.circle));
           if (!withText) return Semantics(label: text, child: Tooltip(message: text, child: dot));
-          return Row(children: [
+          return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                  height: 25,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                      color: color.withOpacity(s == KdStatus.online ? 0.10 : 0.06),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: color.withOpacity(s == KdStatus.online ? 0.28 : 0.16))),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
             dot,
-            const SizedBox(width: 12),
+            const SizedBox(width: 7),
             Flexible(
                 child: Text(text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 14.5, fontWeight: s == KdStatus.unknown ? FontWeight.w500 : FontWeight.w700, color: color, height: 1.2))),
-          ]);
+                        fontSize: 13, fontWeight: s == KdStatus.unknown ? FontWeight.w400 : FontWeight.w500, color: color, height: 1.2))),
+          ])));
         });
     Widget last(double size) => Obx(() {
           kdTick.value;
@@ -91,7 +100,7 @@
                                 Text(name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: c.ink, height: 1.2)),
+                                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w500, color: c.ink, height: 1.2)),
                                 if (!k.showLast)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 3),
@@ -125,7 +134,7 @@
                   ),
                   if (k.showId) Expanded(flex: 278, child: Align(alignment: AlignmentDirectional.centerStart, child: id)),
                   if (k.showStatusText) Expanded(flex: 276, child: status(true)),
-                  if (k.showLast) Expanded(flex: 223, child: last(16)),
+                  if (k.showLast) Expanded(flex: 223, child: last(15)),
                   SizedBox(
                     width: k.tail,
                     child: Row(children: [
@@ -216,15 +225,15 @@
 
   // never greyed out for an offline or unknown device: trying was always possible
   Widget _kdRowConnect(BuildContext context, Peer peer, KdColors c) => SizedBox(
-        height: 26,
+        height: 29,
         child: TextButton(
           style: TextButton.styleFrom(
               backgroundColor: c.select,
               foregroundColor: c.accentText,
               padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 26),
+              minimumSize: const Size(0, 29),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: c.border))),
           onPressed: () => connectInPeerTab(context, peer, widget.tab),
           child: Text(kdT('اتصال', 'Connect'),
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.2)),

@@ -403,6 +403,27 @@ void Function(BuildContext context)? kdListMenu;
     `  String mainGetLocalOption({required String key, dynamic hint}) => '';`,
     `  String mainGetLocalOption({required String key, dynamic hint}) =>
       key == 'allow-kd-classic-ui' ? 'Y' : '';`));
+  // Flutter makes Arabic titles and buttons bold by itself: the theme names the thin weight
+  edit('flutter/lib/common.dart', s => {
+    const thin = (block) => {
+      for (const [k, size] of [['titleLarge', ''], ['titleMedium', ''], ['titleSmall', ''], ['labelLarge', ''], ['labelMedium', ''], ['labelSmall', ''], ['headlineSmall', '']]) {
+        const re = new RegExp('\\b' + k + ': TextStyle\\((?:\\n\\s*)?');
+        block = re.test(block)
+          ? block.replace(new RegExp('(\\b' + k + ': TextStyle\\((?:[^()]|\\([^()]*\\))*?)(,?\\s*\\))'), (m, x, e) => /fontWeight/.test(x) ? m : x + ', fontWeight: FontWeight.w500' + e)
+          : block.replace('TextTheme(', 'TextTheme(\n      ' + k + ': TextStyle(fontWeight: FontWeight.w500),');
+      }
+      return block;
+    };
+    let n = 0;
+    s = s.replace(/textTheme: const TextTheme\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, m => (n++, thin(m)));
+    if (n !== 2) throw new Error('text themes: ' + n);
+    return s;
+  });
+  // the window opens larger, once
+  edit('flutter/lib/main.dart', s => {
+    s = rep(s, '    await restoreWindowPosition(WindowType.Main);\n', '    await restoreWindowPosition(WindowType.Main);\n    await kdGrowWindowOnce();\n');
+    return s.includes('kd_home_ui.dart') ? s : rep(s, "import 'package:flutter_hbb/desktop/pages/install_page.dart';\n", "import 'package:flutter_hbb/desktop/pages/install_page.dart';\n" + imp);
+  });
   // cards and tiles: start from the reading side and fill the width
   edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                    : DynamicGridView.builder(`,
     `                    : kdNewUi()
@@ -419,19 +440,19 @@ void Function(BuildContext context)? kdListMenu;
     s = rep(s, 'padding: EdgeInsets.fromLTRB(0, 4, rightPadding, 4),', 'padding: EdgeInsetsDirectional.fromSTEB(0, 4, rightPadding, 4),');
     return rep(s, 'backgroundColor: online ? Colors.green : kColorWarn)', "backgroundColor: online ? (kdNewUi() ? const Color(0xFF14843D) : Colors.green) : (kdNewUi() ? const Color(0xFF77737D) : kColorWarn))");
   });
-  // one palette for every window, taken from the logo: violet, gold and lilac white (it was plum and beige)
+  // one palette for every window: the tones of KAYAN ERP (kayan-auth.css); the dark ones are already KAYAN ZATKA's
   const tones = {
-    '4F1D63': '5B1A9A', '6B2A82': '7C2FC0', '8E4FB0': '9A5BD6', '3B1150': '2E0752', '4A1E60': '45108A', '5A2A70': '5B1A9A',
-    '4D1863': '4B1185', '2A0A3A': '22053F', '241A2B': '1F1230', '33283B': '35293F', '221A28': '1C1523', '2C1A36': '2D1A47',
-    'F4ECF7': 'F2EBFC', 'F1E4F8': 'EFE4FD', 'EFE9F2': 'EFE8F8', 'E6D3F0': 'E2D2F8', 'C9A0E0': 'C9A6F5', '988DA0': '8D849B',
-    'F7F4F0': 'F7F5FC', 'F3EEE8': 'F2EEFA', 'DDD3C8': 'D6CCE6', 'ECE5DD': 'E6E0F1',
-    'D4A24C': 'E3A92F', 'ECC477': 'F2C75C', 'B07F2E': 'B07C10',
+    '4F1D63': '3A183F', '6B2A82': '552966', '3B1150': '2B103B', '4A1E60': '45204F', '5A2A70': '6B3580', '4D1863': '3A183F', '2A0A3A': '22092F',
+    '241A2B': '2F1B35', 'F4ECF7': 'F8F1F6', 'F7F4F0': 'FBF7FA', 'F3EEE8': 'F5EDF2', 'DDD3C8': 'CDB9C8', 'ECE5DD': 'E6D6E1',
+    'D4A24C': 'D9A45B', 'ECC477': 'F0C65A', 'B07F2E': 'A8772E',
   };
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.dart') ? [d + '/' + e.name] : []);
   let n = 0;
   for (const f of walk('flutter/lib')) {
     const s = fs.readFileSync(f, 'utf8');
-    const t = s.replace(/fontFamily: 'WorkSans'/g, "fontFamily: 'KayanArabic'").replace(/0x([0-9A-F]{2})([0-9A-F]{6})\b/gi, (m, a, c) => tones[c.toUpperCase()] ? (n++, '0x' + a + tones[c.toUpperCase()]) : m);
+    const t = s.replace(/fontFamily: 'WorkSans'/g, "fontFamily: 'KayanArabic'").replace(/0x([0-9A-F]{2})([0-9A-F]{6})\b/gi, (m, a, c) => tones[c.toUpperCase()] ? (n++, '0x' + a + tones[c.toUpperCase()]) : m)
+      // Tajawal thin and light: Medium is the heaviest weight; only the name in the logo is heavier
+      .replace(/FontWeight\.(w600|w700|w800|w900|bold)\b(?! *\/\* logo)/g, 'FontWeight.w500');
     if (t !== s) fs.writeFileSync(f, t);
   }
   if (n < 40) throw new Error('palette: only ' + n + ' places');

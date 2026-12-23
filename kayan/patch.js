@@ -418,6 +418,8 @@ Future<void> setWindowsCmWindowBounds(Size size) async {
 const kdFont = ['Regular', 'Medium', 'Bold', 'ExtraBold'].filter(w => fs.existsSync('flutter/assets/kayan-fonts/Tajawal-' + w + '.ttf'));
 if (kdFont.includes('Regular')) {
   const weights = { Regular: 400, Medium: 500, Bold: 700, ExtraBold: 800 };
+  // the licence of the font goes into the package with it
+  edit('flutter/pubspec.yaml', s => rep(s, '    - assets/\n', '    - assets/\n    - assets/kayan-fonts/OFL-NOTICE.txt\n'));
   edit('flutter/pubspec.yaml', s => rep(s, '\n  fonts:\n', '\n  fonts:\n    - family: KayanArabic\n      fonts:\n' +
     kdFont.map(w => '        - asset: assets/kayan-fonts/Tajawal-' + w + '.ttf\n          weight: ' + weights[w] + '\n').join('')));
   edit('flutter/lib/common.dart', s => {

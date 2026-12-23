@@ -56,20 +56,20 @@ void main() {
         await k.stop(t);
       });
 
-  ui('UI01 main edges are within 4 px of the approved picture, five full rows', (t, k) async {
+  ui('UI01 main edges at the opening size 1040 x 720 (150 %), five full rows', (t, k) async {
     await k.start(t);
-    near(px(t, find.byType(KdTopBar)), 0, 0, 1586, 74, 'top bar');
-    near(px(t, find.byType(KdDeviceCard)), 969, 102, 599, 329, 'device card');
-    near(px(t, find.byType(KdPanel).first), 19, 102, 934, 329, 'connect panel');
-    near(px(t, find.byType(KdModeBar)), 64, 227, 856, 64, 'mode bar');
-    near(px(t, find.byType(KdConnectButton)), 48, 335, 238, 65, 'connect button');
-    near(px(t, find.byType(KdPanel).at(1)), 19, 458, 1549, 462, 'devices panel');
-    near(px(t, find.byType(KdListHeader)), 39, 554, 1509, 47, 'column header');
-    near(px(t, find.byType(KdFooter)), 0, 942, 1586, 50, 'footer');
+    near(px(t, find.byType(KdTopBar)), 0, 0, 1560, 81, 'top bar');
+    near(px(t, find.byType(KdDeviceCard)), 953, 109, 588, 360, 'device card');
+    near(px(t, find.byType(KdPanel).first), 19, 109, 917, 360, 'connect panel');
+    near(px(t, find.byType(KdModeBar)), 48, 229, 860, 96, 'mode tiles');
+    near(px(t, find.byType(KdConnectButton)), 48, 357, 232, 72, 'connect button');
+    near(px(t, find.byType(KdPanel).at(1)), 19, 496, 1522, 507, 'devices panel');
+    near(px(t, find.byType(KdListHeader)), 39, 592, 1482, 48, 'column header');
+    near(px(t, find.byType(KdFooter)), 0, 1026, 1560, 54, 'footer');
     final list = px(t, find.byType(ListView).last);
     for (final n in names) {
       final r = px(t, find.text(n));
-      expect(r.top > 601 && r.bottom < list.bottom, true, reason: n);
+      expect(r.top > 640 && r.bottom < list.bottom, true, reason: n);
     }
   });
 
@@ -419,6 +419,8 @@ void main() {
     final back = find.text('التصميم السابق للشاشة الرئيسية');
     await t.scrollUntilVisible(back, 150,
         scrollable: find.descendant(of: find.byType(DesktopSettingPage), matching: find.byType(Scrollable)).last);
+    await t.ensureVisible(back);
+    await k.settle(t);
     await t.tap(back);
     await k.settle(t);
     expect(k.local[kKdClassicUi], 'Y');

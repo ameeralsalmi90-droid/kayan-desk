@@ -18,8 +18,19 @@ void main() {
         debugDisableShadows = true;
         await k.stop(t);
       });
+  Future<void> open(WidgetTester t, Kd k, String page) async {
+    await t.tap(find.text(page).first);
+    await k.settle(t);
+  }
+
   shot('light', (t, k) => k.start(t));
   shot('dark', (t, k) => k.start(t, dark: true));
+  shot('before', (t, k) => k.start(t, size: const Size(1200, 900), dpr: 1.5));
+  shot('empty', (t, k) async {
+    k.favs.clear();
+    await k.start(t);
+    await open(t, k, 'المفضلة');
+  });
   shot('small', (t, k) => k.start(t, size: const Size(960, 760), dpr: 1.5));
   shot('classic', (t, k) {
     k.flutterLocal['peer-card-ui-type'] = '2';
@@ -33,11 +44,6 @@ void main() {
     k.local['lang'] = 'en';
     return k.start(t);
   });
-  Future<void> open(WidgetTester t, Kd k, String page) async {
-    await t.tap(find.text(page).first);
-    await k.settle(t);
-  }
-
   shot('devices', (t, k) async {
     await k.start(t);
     await open(t, k, 'أجهزتي');

@@ -1,7 +1,7 @@
 param([string]$Edition = 'full')
 $ErrorActionPreference = 'Continue'
 $out = "$PWD\out"; New-Item -ItemType Directory -Force $out | Out-Null
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName Accessibility, System.Windows.Forms, System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public class W {
@@ -22,6 +22,22 @@ public class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
 }
 '@
+Add-Type -ReferencedAssemblies Accessibility, System.Collections, System.Runtime.InteropServices @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using Accessibility;
+public class El { public string name; public string type; public int x,y,w,t; }
+public class A {
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr h,uint id,ref Guid g,[MarshalAs(UnmanagedType.IUnknown)] out object o);
+  [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible a,int s,int n,[Out,MarshalAs(UnmanagedType.LPArray,SizeParamIndex=2)] object[] c,out int got);
+  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
+  static void Add(List<El> l,IAccessible a,object id){ try{ int x,y,w,t; a.accLocation(out x,out y,out w,out t,id); string n=null; try{n=a.get_accName(id);}catch{} string v=null; try{v=a.get_accValue(id);}catch{}
+    object r=null; try{r=a.get_accRole(id);}catch{} l.Add(new El{name=(n??"")+(string.IsNullOrEmpty(v)?"":" "+v),type="role "+r,x=x,y=y,w=w,t=t}); }catch{} }
+  static void Walk(List<El> l,IAccessible a,int d){ if(d>60||l.Count>3000)return; Add(l,a,0); int c; try{c=a.accChildCount;}catch{return;} if(c<=0)return;
+    var k=new object[c]; int g; if(AccessibleChildren(a,0,c,k,out g)<0)return; for(int i=0;i<g;i++){ var s=k[i] as IAccessible; if(s!=null)Walk(l,s,d+1); else if(k[i] is int)Add(l,a,k[i]); } }
+  public static string Info="";
+  public static List<El> Read(IntPtr top){ var l=new List<El>(); var h=FindWindowEx(top,IntPtr.Zero,"FLUTTERVIEW",null); if(h==IntPtr.Zero)h=top;
+    var g=new Guid("618736e0-3c3d-11cf-810c-00aa00389b71"); object o; int hr=AccessibleObjectFromWindow(h,0xFFFFFFFC,ref g,out o); Info="view "+h+" hr "+hr+" "+(o is IAccessible); if(o is IAccessible)Walk(l,(IAccessible)o,0); return l; }
+}
+'@
 $script:n = 0; $script:rows = @()
 function Note($step, $ok, $info = '') {
   $script:rows += [pscustomobject]@{ step = $step; ok = $ok; info = $info }
@@ -38,13 +54,8 @@ function Shot($name) {
   $bmp = New-Object Drawing.Bitmap $w, $t; $g = [Drawing.Graphics]::FromImage($bmp)
   $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $bmp.Save(("{0}\{1:00}-{2}.png" -f $out, $script:n, $name)); $g.Dispose(); $bmp.Dispose()
 }
-$desk = [Windows.Automation.AutomationElement]::RootElement
 function Els {
-  $w = [Windows.Automation.AutomationElement]::FromHandle($script:h)
-  foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
-    try { $c = $e.Current; if (-not $c.BoundingRectangle.IsEmpty) {
-      [pscustomobject]@{ name = $c.Name; type = $c.ControlType.ProgrammaticName; r = $c.BoundingRectangle; off = $c.IsOffscreen } } } catch {}
-  }
+  foreach ($e in [A]::Read($script:h)) { [pscustomobject]@{ name = $e.name; type = $e.type; r = [pscustomobject]@{ X = $e.x; Y = $e.y; Width = $e.w; Height = $e.t } } }
 }
 function Dump($name) { Els | ForEach-Object { "{0} | {1} | {2}" -f $_.type, ($_.name -replace "\s+", ' '), $_.r } | Out-File "$out\tree-$name.txt" -Encoding utf8 }
 function Find($rx, $wait = 6) {
@@ -114,7 +125,7 @@ if (-not $script:h) { Shot 'nowindow'; exit 1 }
 $g = [W]::Biggest([int[]]@(Get-Process 'KayanDesk*' | ForEach-Object Id)); if ($g -ne [IntPtr]::Zero) { $script:h = $g }
 $r = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$r)
 Note 'window size' $true "$($r.Ri - $r.L) x $($r.B - $r.T)"
-$null = @(Els); Start-Sleep 2   # the first question turns the program's accessibility tree on
+$null = @(Els); Start-Sleep 3; Write-Host ([A]::Info)   # the first question turns the program's accessibility tree on
 Shot 'home'; Dump 'home'
 if (@(Els | Where-Object name).Count -lt 8) { Note 'the test can read the program' $false; Start-Sleep 5; Dump 'home2'; if (@(Els | Where-Object name).Count -lt 8) { Shot 'unreadable'; exit 1 } }
 

@@ -26,14 +26,14 @@ function repRe(s, re, to, count = 1) {
 const map = pairs => 'RwLock::new(HashMap::from([' +
   pairs.map(([k, v]) => `("${k}".to_owned(), "${v}".to_owned())`).join(', ') + ']))';
 const decl = name => `pub static ref ${name}: RwLock<HashMap<String, String>> = Default::default();`;
+const lockedMap = (fn, pairs) => map(pairs).replace('RwLock::new(', `RwLock::new(${fn}(`) + ')';
 const declTo = (name, init) => `pub static ref ${name}: RwLock<HashMap<String, String>> = ${init};`;
 
 // ---------- 1. settings (libs/hbb_common/src/config.rs) ----------
 edit('libs/hbb_common/src/config.rs', s => {
   // locked: the customer can never change these
-  s = rep(s, decl('OVERWRITE_SETTINGS'), declTo('OVERWRITE_SETTINGS', map([
-    ['approve-mode', ''],                      // the customer's «Accept» or the one-time password shown under the ID
-    ['verification-method', 'use-temporary-password'],
+  s = rep(s, decl('OVERWRITE_SETTINGS'), declTo('OVERWRITE_SETTINGS', lockedMap('kayan_locked_settings', [
+    ['approve-mode', ''],                      // «Accept» or a password; the customer edition: one-time password only (kayan_locked_settings)
     ['custom-rendezvous-server', SERVER],      // our server as a setting too, so the API never falls back to admin.rustdesk.com
     ['relay-server', SERVER],
     ['key', PUBKEY],
@@ -46,14 +46,15 @@ edit('libs/hbb_common/src/config.rs', s => {
   // defaults the customer may still turn on: camera, terminal, TCP tunnel, remote printer start off
   s = rep(s, decl('DEFAULT_SETTINGS'), declTo('DEFAULT_SETTINGS', map([
     ['enable-camera', 'N'], ['enable-terminal', 'N'], ['enable-tunnel', 'N'], ['enable-remote-printer', 'N'],
+    ['verification-method', 'use-temporary-password'],   // technician edition: the permanent password starts off, its owner turns it on
   ])));
   s = rep(s, decl('DEFAULT_LOCAL_SETTINGS'), declTo('DEFAULT_LOCAL_SETTINGS', map([
-    ['lang', 'ar'], ['theme', 'light'],        // Arabic and light, like the other KAYAN systems
+    ['lang', 'ar'], ['theme', 'dark'],         // Arabic and dark; the owner's choice in Settings > General wins
   ])));
-  s = rep(s, decl('BUILTIN_SETTINGS'), declTo('BUILTIN_SETTINGS', map([
+  s = rep(s, decl('BUILTIN_SETTINGS'), declTo('BUILTIN_SETTINGS', lockedMap('kayan_builtin_settings', [
     ['hide-powered-by-me', 'Y'], ['hide-server-settings', 'Y'], ['hide-proxy-settings', 'Y'],
     ['hide-websocket-settings', 'Y'], ['hide-remote-printer-settings', 'Y'], ['hide-network-settings', 'Y'], ['hide-stop-service', 'Y'],
-    ['disable-change-id', 'Y'], ['disable-change-permanent-password', 'Y'], ['disable-unlock-pin', 'Y'],
+    ['disable-change-id', 'Y'], ['disable-unlock-pin', 'Y'],
   ])));
   s = rep(s, decl('HARD_SETTINGS'), declTo('HARD_SETTINGS', 'RwLock::new(kayan_hard_settings())'));
   s += `
@@ -61,13 +62,31 @@ edit('libs/hbb_common/src/config.rs', s => {
 // devices and address book. The customer edition ships a "kayan-client.flag" file next to the exe (the installer
 // copies the whole folder, so it stays after installation): it shows only the customer's ID, nothing to connect
 // out, and has no account or address book.
-fn kayan_hard_settings() -> HashMap<String, String> {
-    let mut m = HashMap::new();
-    let client = std::env::current_exe()
+fn kayan_is_client() -> bool {
+    std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("kayan-client.flag")))
-        .map_or(false, |f| f.exists());
-    if client {
+        .map_or(false, |f| f.exists())
+}
+
+// The customer edition never accepts a permanent password: only «Accept» or the one-time password on its screen.
+fn kayan_locked_settings(mut m: HashMap<String, String>) -> HashMap<String, String> {
+    if kayan_is_client() {
+        m.insert("verification-method".to_owned(), "use-temporary-password".to_owned());
+    }
+    m
+}
+
+fn kayan_builtin_settings(mut m: HashMap<String, String>) -> HashMap<String, String> {
+    if kayan_is_client() {
+        m.insert("disable-change-permanent-password".to_owned(), "Y".to_owned());
+    }
+    m
+}
+
+fn kayan_hard_settings() -> HashMap<String, String> {
+    let mut m = HashMap::new();
+    if kayan_is_client() {
         m.insert("conn-type".to_owned(), "incoming".to_owned());
         m.insert("disable-account".to_owned(), "Y".to_owned());
         m.insert("disable-ab".to_owned(), "Y".to_owned());
@@ -121,11 +140,23 @@ edit('src/lang/ar.rs', s => {
     Timeout: 'انتهت مهلة الاتصال. قد يكون الإنترنت ضعيفاً عند أحد الطرفين.',
     'Failed to connect to relay server': 'تعذّر الوصول إلى خادم الربط. حاول مرة أخرى بعد قليل.',
     'Failed to connect via relay server': 'تعذّر الاتصال عبر خادم الربط. حاول مرة أخرى بعد قليل.',
-    'Wrong Password': 'كلمة السر غير صحيحة. اطلب من العميل كلمة السر المؤقتة الظاهرة عنده.',
+    'Wrong Password': 'كلمة السر غير صحيحة. اكتب كلمة السر المؤقتة الظاهرة على الجهاز، أو الدائمة إن كانت مفعّلة عليه.',
     'Logging in...': 'جارٍ الدخول…',
     Disconnected: 'انتهى الاتصال',
     'Please wait for the remote side to accept your session request...': 'بانتظار موافقة العميل… اطلب منه الضغط على «قبول».',
     About: 'حول',
+    'Confirm before closing multiple tabs': 'التأكيد قبل إغلاق عدة ألسنة',
+    'note-at-conn-end-tip': 'طلب كتابة ملاحظة عند نهاية الاتصال',
+    'Other': 'أخرى',
+    'Theme': 'المظهر',
+    'Enable TCP hole punching': 'الاتصال المباشر عبر TCP',
+    'Enable UDP hole punching': 'الاتصال المباشر عبر UDP',
+    'Enable IPv6 P2P connection': 'الاتصال المباشر عبر IPv6',
+    'Enable WebRTC P2P connection': 'الاتصال المباشر عبر WebRTC',
+    'Relay fallback delay in seconds': 'مهلة التحويل إلى الخادم بالثواني',
+    'auto_disconnect_option_tip': 'إنهاء الجلسة تلقائياً عند عدم النشاط',
+    'Default Codec': 'الترميز الافتراضي',
+    'Other Default Options': 'خيارات افتراضية أخرى',
     Display: 'الشاشة',
     '{} sessions': '{} جلسة',
     Slogan_tip: 'الدعم عن بعد بأمان، وبموافقة العميل في كل جلسة.',
@@ -624,4 +655,5 @@ String kdPermLabel(IconData i, String fallback) {
 }
 // ---------- 18. the approved home screen ----------
 require('./patch-home.js')({ edit, rep, repRe });
+require('./patch-settings.js')({ edit, rep, repRe, source: REPO });
 console.log('KAYAN DESK phase A patches applied');

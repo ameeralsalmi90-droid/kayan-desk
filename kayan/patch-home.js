@@ -419,7 +419,7 @@ void Function(BuildContext context)? kdListMenu;
     if (n !== 2) throw new Error('text themes: ' + n);
     return s;
   });
-  // the window opens larger, once
+  // the window opens maximized the first time
   edit('flutter/lib/main.dart', s => {
     s = rep(s, '    await restoreWindowPosition(WindowType.Main);\n', '    await restoreWindowPosition(WindowType.Main);\n    await kdGrowWindowOnce();\n');
     return s.includes('kd_home_ui.dart') ? s : rep(s, "import 'package:flutter_hbb/desktop/pages/install_page.dart';\n", "import 'package:flutter_hbb/desktop/pages/install_page.dart';\n" + imp);

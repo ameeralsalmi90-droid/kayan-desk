@@ -2,6 +2,8 @@
 // Everything that talks to the engine goes through the program's own models and handlers.
 // Sizes: the approved design is 1586 x 992 px at 150 %, so every length here is px / 1.5.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -129,12 +131,17 @@ Rect? kdGrown(Rect win, Rect area, double scale) {
   return Rect.fromLTWH(x, y, w, h);
 }
 
-/// Once per computer; after that the size the user chooses is kept as before.
+/// Opens maximized the first time on a computer (restoring down gives [kdWindow] or larger);
+/// after that the window opens the way the user last left it. The customer edition keeps its small window.
 Future<void> kdGrowWindowOnce() async {
-  if (!isWindows || !kdNewUi()) return;
-  final tag = '${kdWindow.width.toInt()}x${kdWindow.height.toInt()}';
+  if (!isWindows || !kdNewUi() || bind.isIncomingOnly()) return;
+  const tag = 'maximized';
   try {
-    if (bind.getLocalFlutterOption(k: kKdWindowSize) == tag || await windowManager.isMaximized()) return;
+    if (bind.getLocalFlutterOption(k: kKdWindowSize) == tag) return;
+    if (await windowManager.isMaximized()) {
+      await bind.setLocalFlutterOption(k: kKdWindowSize, v: tag);
+      return;
+    }
     final screen = await window_size.getCurrentScreen();
     if (screen == null) return;
     final pos = await windowManager.getPosition(ignoreDevicePixelRatio: true);
@@ -143,10 +150,12 @@ Future<void> kdGrowWindowOnce() async {
     if (to != null) {
       await windowManager.setPosition(to.topLeft, ignoreDevicePixelRatio: true);
       await windowManager.setSize(to.size, ignoreDevicePixelRatio: true);
-      await bind.setLocalFlutterOption(
-          k: windowFramePrefix + WindowType.Main.name,
-          v: LastWindowPosition(to.width, to.height, to.left, to.top, false, false).toString());
     }
+    final back = to ?? (pos & size); // the size after "restore down"
+    await bind.setLocalFlutterOption(
+        k: windowFramePrefix + WindowType.Main.name,
+        v: LastWindowPosition(back.width, back.height, back.left, back.top, true, false).toString());
+    await windowManager.maximize();
     await bind.setLocalFlutterOption(k: kKdWindowSize, v: tag);
   } catch (e) {
     debugPrint('window size not changed: $e');
@@ -172,6 +181,7 @@ class KdIcons {
       '<path d="M1.6 12S5.4 5.2 12 5.2 22.4 12 22.4 12 18.6 18.8 12 18.8 1.6 12 1.6 12z"/><circle cx="12" cy="12" r="3.4"/>';
   static const eyeOff =
       '<path d="M4.2 8.2C2.5 10 1.6 12 1.6 12S5.4 18.8 12 18.8c1.7 0 3.200-.4 4.500-1M9 5.700c1-.3 2-.5 3-.5 6.600 0 10.400 6.800 10.400 6.800s-1 1.900-2.900 3.700"/><path d="M3.500 3.500l17 17"/>';
+  static const down = '<path d="M12 3.500v11.500M7 10.500l5 5 5-5"/><path d="M4.500 20h15"/>';
   static const refresh = '<path d="M20.6 9.200A9 9 0 0 0 4.400 7.600M3.400 14.800a9 9 0 0 0 16.200 1.600"/><path d="M20.900 3.800v5.500h-5.500M3.100 20.200v-5.500h5.500"/>';
   static const headset =
       '<path d="M4 14v-2.200a8 8 0 0 1 16 0V14"/><path d="M4 12.600h1.600c.8 0 1.400.6 1.400 1.400v3.400c0 .8-.6 1.400-1.400 1.400C3.600 18.800 2 17.400 2 15.700s.9-3.100 2-3.100zM20 12.600h-1.600c-.8 0-1.400.6-1.400 1.400v3.400c0 .8.600 1.400 1.400 1.400 2 0 3.600-1.400 3.600-3.100s-.9-3.100-2-3.100z"/><path d="M19.600 18.700c-.8 2-2.600 2.900-5 2.900"/><circle cx="13" cy="21.500" r="1.100"/>';
@@ -318,9 +328,9 @@ class KdTopBar extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(color: c.bar, border: Border(bottom: BorderSide(color: c.border, width: 1))),
-      child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: LayoutBuilder(builder: (context, box) {
-        // larger text counts as a narrower bar
-        final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+      child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: LayoutBuilder(builder: (context, box) => Obx(() {
+        // larger text counts as a narrower bar, and so does the new-version mark
+        final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) - (kdNextVersion.value.isEmpty ? 0 : 44);
         final showWord = w >= (kdIsAr() ? 830 : 870);
         final showNav = w >= (kdIsAr() ? 670 : 740);
         final tight = w < 480;
@@ -364,6 +374,7 @@ class KdTopBar extends StatelessWidget {
               ]);
             }),
             const Spacer(),
+            KdNewVersionMark(word: w >= 950),
             if (!bind.isDisableSettings())
               Obx(() {
                 final st = controller.state.value;
@@ -394,7 +405,7 @@ class KdTopBar extends StatelessWidget {
             SizedBox(width: tight ? 0 : 6),
           ]),
         ]);
-      })),
+      }))),
     );
   }
 
@@ -412,6 +423,61 @@ class KdTopBar extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The published version when it is newer than this one, else ''. Filled by the regular look and by the About button.
+final RxString kdNextVersion = ''.obs;
+
+void kdSetLatest(String v) {
+  if (v.isNotEmpty) kdNextVersion.value = kdNewer(v, kdVersion) ? v : ''; // '' = could not look: keep what is known
+}
+
+/// A gold down arrow in the header, only while a newer version is out. Opens "About KAYAN DESK".
+class KdNewVersionMark extends StatelessWidget {
+  final bool word;
+  const KdNewVersionMark({Key? key, required this.word}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        final v = kdNextVersion.value;
+        if (v.isEmpty) return const SizedBox.shrink();
+        final c = KdColors.of(context);
+        final label = kdT('إصدار جديد $v · يُثبَّت تلقائياً', 'New version $v · installs by itself');
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: Tooltip(
+            message: label,
+            excludeFromSemantics: true,
+            child: Semantics(
+              button: true,
+              label: label,
+              excludeSemantics: true,
+              child: Material(
+                color: c.gold.withOpacity(0.14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17), side: BorderSide(color: c.gold.withOpacity(0.75))),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: bind.isDisableSettings() ? null : () => DesktopTabPage.onAddSetting(initialPage: SettingsTabKey.about),
+                  child: SizedBox(
+                    height: 32,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: word ? 12 : 7),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        KdIcon(KdIcons.down, size: 17, color: c.gold, stroke: 1.9),
+                        if (word) ...[
+                          const SizedBox(width: 7),
+                          Text(kdT('تحديث $v', 'Update $v'),
+                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: c.gold, height: 1.2)),
+                        ],
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      });
 }
 
 class KdLogo extends StatelessWidget {
@@ -647,6 +713,96 @@ class _KdHomeShellState extends State<KdHomeShell> {
   }
 }
 
+/// The newest published version, or '' when it cannot be read. Shown only: installing stays with the signed silent update.
+Future<String> Function() kdLatestVersion = () async {
+  final http = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  try {
+    final q = await http.getUrl(Uri.parse('https://github.com/ameeralsalmi90-droid/kayan-desk/releases/latest/download/latest.json'));
+    final r = await q.close().timeout(const Duration(seconds: 30));
+    if (r.statusCode != 200) return '';
+    final v = '${jsonDecode(await r.transform(utf8.decoder).join())['version']}';
+    return RegExp(r'^\d{1,4}\.\d{1,4}\.\d{1,4}$').hasMatch(v) ? v : '';
+  } catch (_) {
+    return '';
+  } finally {
+    http.close(force: true);
+  }
+};
+
+bool kdNewer(String a, String b) {
+  final x = a.split('.').map(int.parse).toList(), y = b.split('.').map(int.parse).toList();
+  for (var i = 0; i < 3; i++) {
+    if (x[i] != y[i]) return x[i] > y[i];
+  }
+  return false;
+}
+
+/// A quiet line in the bottom bar: a newer version is on its way, or this one was just installed.
+class KdUpdateNote extends StatefulWidget {
+  const KdUpdateNote({Key? key}) : super(key: key);
+
+  @override
+  State<KdUpdateNote> createState() => _KdUpdateNoteState();
+}
+
+class _KdUpdateNoteState extends State<KdUpdateNote> {
+  static const seen = 'kd-seen-version';
+  Timer? _timer;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final last = bind.getLocalFlutterOption(k: seen);
+    _done = last.isNotEmpty && last != kdVersion;
+    if (last != kdVersion) bind.setLocalFlutterOption(k: seen, v: kdVersion);
+    _timer = Timer(const Duration(seconds: 20), _look);
+  }
+
+  Future<void> _look() async {
+    final v = await kdLatestVersion();
+    if (!mounted) return;
+    kdSetLatest(v);
+    _timer = Timer(const Duration(hours: 6), _look);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _line(context, kdNextVersion.value));
+
+  Widget _line(BuildContext context, String next) {
+    if (next.isEmpty && !_done) return const SizedBox.shrink();
+    final c = KdColors.of(context);
+    final text = next.isNotEmpty
+        ? kdT('يتوفر الإصدار $next · يُثبَّت تلقائياً', 'Version $next is out · installs by itself')
+        : kdT('تم التحديث إلى الإصدار $kdVersion', 'Updated to version $kdVersion');
+    return Tooltip(
+      message: next.isNotEmpty
+          ? kdT('يُثبَّت بصمت خلال ساعات دون أي إجراء منك، وينتظر انتهاء جلسة الاتصال الجارية', 'Installs silently within hours; it waits for an open session to end')
+          : kdT('اضغط لإخفاء الإشعار', 'Click to hide'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: next.isNotEmpty ? null : () => setState(() => _done = false),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            KdIcon(KdIcons.refresh, size: 16, color: c.gold),
+            const SizedBox(width: 7),
+            Flexible(
+                child: Text(text,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: c.accentText))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class KdFooter extends StatelessWidget {
   const KdFooter({Key? key}) : super(key: key);
 
@@ -658,6 +814,7 @@ class KdFooter extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(color: c.bar, border: Border(top: BorderSide(color: c.border))),
       child: Row(children: [
+        Expanded(child: Row(children: [
         Flexible(
           child: Tooltip(
             message: kdT('تفاصيل حماية هذا الجهاز', 'How this device is protected'),
@@ -680,9 +837,10 @@ class KdFooter extends StatelessWidget {
             ),
           ),
         ),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340), child: const KdUpdateNote()),
+        ])),
         // KAYAN QUALITY DNA: the four principles, in their fixed order
         if (MediaQuery.sizeOf(context).width >= 900) ...[
-          const Spacer(),
           for (final p in [
             (KdIcons.target, kdT('الدقة', 'Accuracy')),
             (KdIcons.bolt, kdT('السرعة', 'Performance')),
@@ -968,7 +1126,10 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
                       ? ValueListenableBuilder<TextEditingValue>(
                           valueListenable: model.serverPasswd,
                           builder: (context, v, _) => Row(children: [
-                            Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _secret(v.text))),
+                            Expanded(
+                                child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: FittedBox(fit: BoxFit.scaleDown, child: _secret(v.text)))),
                             _btn(_shown ? KdIcons.eyeOff : KdIcons.eye,
                                 _shown ? kdT('إخفاء كلمة المرور', 'Hide password') : kdT('إظهار كلمة المرور مؤقتاً', 'Show password for a moment'), _toggle,
                                 size: 26.5),

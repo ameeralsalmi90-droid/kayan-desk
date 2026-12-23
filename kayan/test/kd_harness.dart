@@ -42,6 +42,7 @@ class Kd {
   final List<String> windowCalls = [];
 
   static final Map<String, dynamic> _ar = jsonDecode(File('test/kd_ar.json').readAsStringSync());
+  static Map<String, dynamic> get arabic => _ar;
 
   Kd({int count = 5, Set<String>? online, this.status = 1})
       : recent = [for (var i = 0; i < count; i++) peer(i)],
@@ -107,6 +108,7 @@ class Kd {
     if (dark) local['theme'] = 'dark';
     kdResetUiCache();
     kdTop.value = 0;
+    kdNextVersion.value = '';
     kdStatusKnown.clear();
     kdLastCache.clear();
     kdLoaded.clear();

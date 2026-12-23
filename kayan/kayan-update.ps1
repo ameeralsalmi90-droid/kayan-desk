@@ -20,6 +20,17 @@ $work = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KayanD
 $log = Join-Path $work 'update.log'
 New-Item -ItemType Directory -Force $work | Out-Null
 function Write-KdLog([string]$m) { Add-Content -Path $log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m) }
+# A remote session (either direction) must not be cut by an update: a connection window is open, or a
+# KayanDesk process talks to something other than the KAYAN server's sign-in ports and the web.
+function Test-KdSession {
+  $p = @(Get-CimInstance Win32_Process -Filter "Name='KayanDesk.exe'" -ErrorAction SilentlyContinue)
+  if (-not $p) { return $false }
+  if ($p | Where-Object { $_.CommandLine -match '\s--cm(\s|$)' }) { return $true }
+  $ids = @($p | ForEach-Object { [int]$_.ProcessId })
+  $idle = 80, 443, 21114, 21115, 21116, 21118
+  return [bool](Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object {
+    $ids -contains [int]$_.OwningProcess -and $idle -notcontains [int]$_.RemotePort -and $_.RemoteAddress -notmatch '^(127\.|::1$)' })
+}
 try {
   if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Remove-Item $log -Force }
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -54,6 +65,15 @@ try {
   Invoke-WebRequest -Uri "$base/$($e.file)" -OutFile $exe -UseBasicParsing -TimeoutSec 900
   $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
   if ($hash -ne $e.sha256.ToLower()) { Remove-Item $exe -Force; throw "sha256 mismatch for $($e.file)" }
+  # Wait for the session to end (40 minutes at most, then the next run). After a day the update goes in anyway.
+  $held = Join-Path $work 'held.txt'
+  if (Test-KdSession) {
+    if (-not (Test-Path $held)) { Set-Content -Path $held -Value $m.version -Encoding ASCII; Write-KdLog "$($m.version) waits: a session is open" }
+    $until = (Get-Date).AddMinutes(40)
+    while ((Get-Date) -lt $until -and (Test-KdSession)) { Start-Sleep -Seconds 30 }
+    if ((Test-KdSession) -and (Get-Item $held).CreationTime -gt (Get-Date).AddHours(-24)) { return }
+  }
+  Remove-Item $held -Force -ErrorAction SilentlyContinue
   Write-KdLog "updating $current -> $($m.version) ($edition)"
   Set-Content -Path $pend -Value $m.version -Encoding ASCII
   # The installer replaces the program and recreates this task (which stops this run); it is not waited for

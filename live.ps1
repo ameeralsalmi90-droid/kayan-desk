@@ -12,6 +12,12 @@ public class W {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);
+  public delegate bool P(IntPtr h,IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(P p,IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+  // the biggest visible window of these processes: the program also owns tiny hidden helper windows
+  public static IntPtr Biggest(int[] ids){ IntPtr best=IntPtr.Zero; long size=40000; EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h,out p); R r;
+    if(Array.IndexOf(ids,(int)p)>=0&&IsWindowVisible(h)&&GetWindowRect(h,out r)){ long a=(long)(r.Ri-r.L)*(r.B-r.T); if(a>size){size=a;best=h;} } return true; },IntPtr.Zero); return best; }
   [StructLayout(LayoutKind.Sequential)] public struct R { public int L,T,Ri,B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
 }
@@ -61,22 +67,31 @@ function Gone($rx, $step) { Start-Sleep -Milliseconds 600; Note $step (-not (Fin
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
 
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
-$app = if ($Edition -eq 'client') { 'KayanDeskClient' } else { 'KayanDesk' }
+$app = 'KayanDesk'
 $pkg = Get-ChildItem pkg -Filter $(if ($Edition -eq 'client') { 'KAYAN-DESK-Client-*.exe' } else { 'KAYAN-DESK-1*.exe' }) | Select-Object -First 1
 $t0 = Get-Date
 $p = Start-Process $pkg.FullName '--silent-install' -PassThru
 $exe = $null
-while (((Get-Date) - $t0).TotalSeconds -lt 180 -and -not $exe) {
+while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $exe) {
   Start-Sleep 3
   $s = Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' }
   if ($s) { $exe = ([regex]::Match($s.PathName, '[A-Z]:\\.*?\.exe')).Value }
 }
 Note 'install: service running' ([bool]$exe) "$exe after $([int]((Get-Date) - $t0).TotalSeconds) s"
-if (-not $exe) { Shot 'install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host; exit 1 }
+if (-not $exe) {
+  Shot 'install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host
+  $dir = "$env:ProgramFiles\KayanDesk"; Get-ChildItem $dir | Out-String | Write-Host
+  if (-not (Test-Path "$dir\KayanDeskClient.exe")) { exit 1 }
+  # proves the cause: with the name the installer expects, the service must start
+  Get-Process 'KayanDesk*' | Stop-Process -Force; Start-Sleep 2
+  $exe = "$dir\KayanDesk.exe"; Move-Item "$dir\KayanDeskClient.exe" $exe -Force
+  Start-Process $exe '--install-service'; Start-Sleep 15
+  Note 'after the rename: service running' ([bool](Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' }))
+}
 Start-Sleep 8
 $dir = Split-Path $exe
 Note 'install: version' ((Get-Content "$dir\kayan-version.txt" -Raw).Trim() -eq '1.0.10')
-Get-Process $app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Stop-Process -Force
+Get-Process 'KayanDesk*' -ErrorAction SilentlyContinue | Where-Object SessionId -ne 0 | Stop-Process -Force
 Start-Sleep 2
 if ($Edition -eq 'full') {
   # made-up devices so the lists are not empty
@@ -90,16 +105,18 @@ Start-Process $exe
 $t0 = Get-Date; $script:h = $null
 while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $script:h) {
   Start-Sleep -Milliseconds 300
-  $q = Get-Process $app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-  if ($q -and [W]::IsWindowVisible($q.MainWindowHandle)) { $script:h = $q.MainWindowHandle; $script:mainPid = $q.Id }
+  $ids = [int[]]@(Get-Process 'KayanDesk*' -ErrorAction SilentlyContinue | ForEach-Object Id)
+  if ($ids.Count) { $m = [W]::Biggest($ids); if ($m -ne [IntPtr]::Zero) { $script:h = $m } }
 }
 Note 'window opened' ([bool]$script:h) "$([Math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
 if (-not $script:h) { Shot 'nowindow'; exit 1 }
 [void][W]::SetForegroundWindow($script:h); Start-Sleep 8
+$g = [W]::Biggest([int[]]@(Get-Process 'KayanDesk*' | ForEach-Object Id)); if ($g -ne [IntPtr]::Zero) { $script:h = $g }
 $r = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$r)
 Note 'window size' $true "$($r.Ri - $r.L) x $($r.B - $r.T)"
 $null = @(Els); Start-Sleep 2   # the first question turns the program's accessibility tree on
 Shot 'home'; Dump 'home'
+if (@(Els | Where-Object name).Count -lt 8) { Note 'the test can read the program' $false; Start-Sleep 5; Dump 'home2'; if (@(Els | Where-Object name).Count -lt 8) { Shot 'unreadable'; exit 1 } }
 
 if ($Edition -eq 'full') {
   Expect 'هذا الجهاز' 'home: this device card'

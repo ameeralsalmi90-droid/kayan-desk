@@ -1,0 +1,169 @@
+param([string]$Edition = 'full')
+$ErrorActionPreference = 'Continue'
+$out = "$PWD\out"; New-Item -ItemType Directory -Force $out | Out-Null
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public class W {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,int d,UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int c);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,uint f);
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int L,T,Ri,B; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out R r);
+}
+'@
+$script:n = 0; $script:rows = @()
+function Note($step, $ok, $info = '') {
+  $script:rows += [pscustomobject]@{ step = $step; ok = $ok; info = $info }
+  Write-Host ("{0} {1} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $step, $info)
+}
+function Shot($name) {
+  $script:n++
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $r = New-Object W+R
+  if ($script:h -and [W]::GetWindowRect($script:h, [ref]$r) -and ($r.Ri - $r.L) -gt 100 -and -not [W]::IsIconic($script:h)) {
+    $x = [Math]::Max(0, $r.L); $y = [Math]::Max(0, $r.T)
+    $w = [Math]::Min($b.Width, $r.Ri) - $x; $t = [Math]::Min($b.Height, $r.B) - $y
+  } else { $x = 0; $y = 0; $w = $b.Width; $t = $b.Height }
+  $bmp = New-Object Drawing.Bitmap $w, $t; $g = [Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($x, $y, 0, 0, $bmp.Size); $bmp.Save(("{0}\{1:00}-{2}.png" -f $out, $script:n, $name)); $g.Dispose(); $bmp.Dispose()
+}
+$desk = [Windows.Automation.AutomationElement]::RootElement
+function Els {
+  $w = [Windows.Automation.AutomationElement]::FromHandle($script:h)
+  foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+    try { $c = $e.Current; if (-not $c.BoundingRectangle.IsEmpty) {
+      [pscustomobject]@{ name = $c.Name; type = $c.ControlType.ProgrammaticName; r = $c.BoundingRectangle; off = $c.IsOffscreen } } } catch {}
+  }
+}
+function Dump($name) { Els | ForEach-Object { "{0} | {1} | {2}" -f $_.type, ($_.name -replace "\s+", ' '), $_.r } | Out-File "$out\tree-$name.txt" -Encoding utf8 }
+function Find($rx, $wait = 6) {
+  $t = [DateTime]::Now.AddSeconds($wait)
+  do {
+    $m = @(Els | Where-Object { $_.name -match $rx -and $_.r.Width -gt 3 } | Sort-Object { $_.r.Width * $_.r.Height })
+    if ($m.Count) { return $m[0] }
+    Start-Sleep -Milliseconds 400
+  } while ([DateTime]::Now -lt $t)
+}
+function ClickAt($x, $y) { [void][W]::SetCursorPos([int]$x, [int]$y); Start-Sleep -Milliseconds 120; [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+function Click($rx, $step, $shot = '', $pause = 1200) {
+  $e = Find $rx
+  if (-not $e) { Note $step $false "not found: $rx"; Dump "miss-$($script:n)"; Shot "miss"; return $false }
+  ClickAt ($e.r.X + $e.r.Width / 2) ($e.r.Y + $e.r.Height / 2); Start-Sleep -Milliseconds $pause
+  Note $step $true; if ($shot) { Shot $shot }; return $true
+}
+function Expect($rx, $step) { Note $step ([bool](Find $rx 5)) $rx }
+function Gone($rx, $step) { Start-Sleep -Milliseconds 600; Note $step (-not (Find $rx 1)) $rx }
+function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 700 }
+
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+$app = if ($Edition -eq 'client') { 'KayanDeskClient' } else { 'KayanDesk' }
+$pkg = Get-ChildItem pkg -Filter $(if ($Edition -eq 'client') { 'KAYAN-DESK-Client-*.exe' } else { 'KAYAN-DESK-1*.exe' }) | Select-Object -First 1
+$t0 = Get-Date
+$p = Start-Process $pkg.FullName '--silent-install' -PassThru
+$exe = $null
+while (((Get-Date) - $t0).TotalSeconds -lt 180 -and -not $exe) {
+  Start-Sleep 3
+  $s = Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'Kayan' -and $_.State -eq 'Running' }
+  if ($s) { $exe = ([regex]::Match($s.PathName, '[A-Z]:\\.*?\.exe')).Value }
+}
+Note 'install: service running' ([bool]$exe) "$exe after $([int]((Get-Date) - $t0).TotalSeconds) s"
+if (-not $exe) { Shot 'install'; Get-CimInstance Win32_Service | Where-Object PathName -match 'ayan' | Out-String | Write-Host; exit 1 }
+Start-Sleep 8
+$dir = Split-Path $exe
+Note 'install: version' ((Get-Content "$dir\kayan-version.txt" -Raw).Trim() -eq '1.0.10')
+Get-Process $app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Stop-Process -Force
+Start-Sleep 2
+if ($Edition -eq 'full') {
+  # made-up devices so the lists are not empty
+  $cfg = "$env:APPDATA\$app\config"; New-Item -ItemType Directory -Force "$cfg\peers" | Out-Null
+  $i = 0
+  foreach ($d in 'BRANCH-01', 'BRANCH-02', 'BRANCH-03', 'STORE-SERVER', 'CASHIER-01') {
+    $i++; "password = []`n[options]`n[ui_flutter]`n[info]`nusername = 'demo'`nhostname = '$d'`nplatform = 'Windows'`n[transfer]`nwrite_jobs = []`nread_jobs = []`n" | Out-File "$cfg\peers\10000000$i.toml" -Encoding utf8NoBOM
+  }
+}
+Start-Process $exe
+$t0 = Get-Date; $script:h = $null
+while (((Get-Date) - $t0).TotalSeconds -lt 60 -and -not $script:h) {
+  Start-Sleep -Milliseconds 300
+  $q = Get-Process $app -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  if ($q -and [W]::IsWindowVisible($q.MainWindowHandle)) { $script:h = $q.MainWindowHandle; $script:mainPid = $q.Id }
+}
+Note 'window opened' ([bool]$script:h) "$([Math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
+if (-not $script:h) { Shot 'nowindow'; exit 1 }
+[void][W]::SetForegroundWindow($script:h); Start-Sleep 8
+$r = New-Object W+R; [void][W]::GetWindowRect($script:h, [ref]$r)
+Note 'window size' $true "$($r.Ri - $r.L) x $($r.B - $r.T)"
+$null = @(Els); Start-Sleep 2   # the first question turns the program's accessibility tree on
+Shot 'home'; Dump 'home'
+
+if ($Edition -eq 'full') {
+  Expect 'هذا الجهاز' 'home: this device card'
+  Expect 'جاهز' 'home: ready status'
+  $null = Click '^مشاهدة فقط' 'mode: view only' 'mode-view'
+  $null = Click '^نقل الملفات' 'mode: files' 'mode-files'
+  $null = Click '^تحكم عن بعد' 'mode: control' 'mode-control'
+  $null = Click '^اتصال$' 'connect with an empty ID only focuses the field' 'connect-empty'
+  $null = Click 'المزيد من طرق الاتصال' 'connect menu opens' 'connect-menu'; Keys '{ESC}'
+  $null = Click '^إظهار كلمة المرور' 'show password' '' 800
+  Expect 'إخفاء كلمة المرور' 'password can be hidden again'
+  $null = Click '^إخفاء كلمة المرور' 'hide password'
+  $null = Click '^نسخ المعرّف' 'copy ID'
+  $clip = [System.Windows.Forms.Clipboard]::GetText(); Note 'clipboard holds an ID' ($clip -match '^\d{6,}$')
+  $null = Click '^لصق المعرّف' 'paste ID' 'paste'
+  Keys '^a{DEL}'
+  $null = Click '^كلمة مرور جديدة' 'new password'
+  $null = Click 'طلب دعم كيان' 'support dialog' 'support'; Keys '{ESC}'
+  $null = Click 'تحقق من هوية المتصل' 'protection dialog' 'protection'; Expect 'حماية هذا الجهاز' 'protection dialog text'; Keys '{ESC}'
+  Gone '^حماية هذا الجهاز' 'protection dialog closes with Esc'
+  $null = Click '^الجلسات الأخيرة' 'tab: recent' 'recent'; Expect 'BRANCH-01' 'recent list shows devices'
+  $null = Click '^بطاقات' 'view: cards' 'cards'
+  $null = Click '^قائمة' 'view: list' 'list'
+  $null = Click 'بحث عن جهاز' 'search field'
+  Keys 'server'; Start-Sleep 1; Shot 'search'; Expect 'STORE-SERVER' 'search finds the device'; Gone 'BRANCH-01' 'search hides the others'
+  Keys '^a{DEL}'; Keys '{ESC}'
+  $null = Click '^المفضلة' 'tab: favourites' 'favourites'
+  $null = Click '^دفتر العناوين' 'tab: address book' 'addressbook'
+  $null = Click '^أجهزتي' 'nav: my devices' 'mydevices'
+  $null = Click '^غرفة المتابعة' 'nav: monitoring' 'monitoring'
+  $null = Click '^الاتصال$' 'nav: connect'
+  $null = Click '^الاعدادات' 'settings open' 'settings-general'; Dump 'settings'
+  $null = Click '^غامق' 'dark mode' 'settings-dark'
+  foreach ($s in @('الأمان', 'security'), @('الشبكة', 'network'), @('العرض', 'display'), @('الحساب', 'account'), @('عن', 'about')) { $null = Click "^$($s[0])$" "settings: $($s[1])" "settings-$($s[1])" }
+  $null = Click '^إغلاق الإعدادات' 'settings close' 'home-dark'
+  $null = Click '^أجهزتي' 'dark: my devices' 'mydevices-dark'; $null = Click '^الاتصال$' 'nav: connect'
+  $null = Click '^اللغة' 'language menu' 'language'
+  $null = Click '^English' 'switch to English' 'home-english-dark' 2500; Expect 'This device' 'English texts'
+  $null = Click '^Settings' 'English settings' 'settings-english'
+  $null = Click '^Light' 'light mode' 'settings-light'
+  $null = Click 'Previous home design' 'previous home design on'
+  $null = Click '^Close settings' 'settings close' 'former-home' 2500; Dump 'former'
+  # back again: the former bar has no named gear button in every place, so set it the way the program stores it
+  $gear = Find '^Settings' 2; if ($gear) { ClickAt ($gear.r.X + $gear.r.Width / 2) ($gear.r.Y + $gear.r.Height / 2); Start-Sleep 2; Shot 'former-settings'; $null = Click 'Previous home design' 'previous home design off' 'back-to-new' 2500 } else { Note 'previous home design off' $false 'no gear found' }
+  $null = Click '^Close settings' 'settings close again' 'home-english'
+  $null = Click '^Language' 'language menu (English)'; $null = Click 'العربية' 'switch to Arabic' 'home-arabic' 2500
+  foreach ($z in @(800, 600), @(1300, 800)) { [void][W]::SetWindowPos($script:h, [IntPtr]::Zero, 40, 40, $z[0], $z[1], 0x14); Start-Sleep 2; Shot "size-$($z[0])x$($z[1])" }
+  $null = Click '^تكبير' 'maximize' 'maximized' 1800
+  $null = Click '^استعادة' 'restore'
+  $null = Click '^إغلاق$' 'close to tray' '' 2500
+  Note 'after close: window hidden, program still running' ((-not [W]::IsWindowVisible($script:h)) -and [bool](Get-Process $app -ErrorAction SilentlyContinue))
+  Start-Process $exe; Start-Sleep 4
+  Note 'opens again from the shortcut' ([W]::IsWindowVisible($script:h)); Shot 'reopened'
+} else {
+  Expect '\d{3}.\d{3}' 'client: shows the ID'
+  Note 'client: no connect button' (-not (Find '^اتصال$' 1))
+  Start-Sleep 3; Shot 'client-later'
+}
+$all = Get-Process $app -ErrorAction SilentlyContinue
+Note 'program alive at the end' ([bool]$all) "memory $([int](($all | Measure-Object WorkingSet64 -Sum).Sum / 1MB)) MB in $(@($all).Count) processes"
+$bad = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', 'Windows Error Reporting' } -ErrorAction SilentlyContinue | Where-Object Message -match 'Kayan'
+Note 'no crash recorded by Windows' (-not $bad) "$($bad.Count)"
+Get-ChildItem "$env:APPDATA\$app\log" -Recurse -Filter *.log -ErrorAction SilentlyContinue | Get-Content | Select-String 'ERROR|panic' | Select-Object -Last 40 | Out-File "$out\errors.txt" -Encoding utf8
+$script:rows | ConvertTo-Json | Out-File "$out\result.json" -Encoding utf8
+$f = @($script:rows | Where-Object { -not $_.ok }).Count
+Write-Host "== $(@($script:rows).Count - $f) passed, $f failed"
+if ($f) { exit 1 }

@@ -1,0 +1,34 @@
+name: KAYAN DESK live screens
+# Installs the already built program on a throwaway Windows machine, clicks through it and keeps the pictures. Publishes nothing.
+on:
+  push:
+    branches: [kd-live-test]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  screens:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [full, client]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Get the 1.0.10 build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51284985141 -R ${{ github.repository }} -n kayan-desk-windows-x64 -D pkg
+          Get-FileHash pkg\*.exe | Format-Table Hash, Path -AutoSize | Out-String -Width 200
+      - name: Install and click through
+        shell: pwsh
+        run: ./live.ps1 -Edition ${{ matrix.edition }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: screens-${{ matrix.edition }}
+          path: out
+          retention-days: 3

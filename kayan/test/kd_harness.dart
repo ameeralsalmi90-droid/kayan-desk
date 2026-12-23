@@ -170,8 +170,9 @@ class Kd {
       child: GetMaterialApp(
         navigatorKey: globalKey,
         debugShowCheckedModeBanner: false,
-        theme: MyTheme.lightTheme,
-        darkTheme: MyTheme.darkTheme,
+        // as on a real Windows PC (the test machine pretends to be a phone)
+        theme: MyTheme.lightTheme.copyWith(visualDensity: VisualDensity.compact),
+        darkTheme: MyTheme.darkTheme.copyWith(visualDensity: VisualDensity.compact),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         home: const DesktopTabPage(),
         localizationsDelegates: const [

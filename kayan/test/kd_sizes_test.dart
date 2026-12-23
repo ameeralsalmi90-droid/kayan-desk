@@ -96,4 +96,13 @@ void main() {
     expect(heavy.difference({'KAYAN', 'DESK'}), isEmpty);
     await k.stop(t);
   });
+
+  testWidgets('the search box fills its height on Windows', (t) async {
+    final k = Kd();
+    await k.start(t);
+    final box = t.getRect(find.byType(KdSearchField));
+    final hint = t.getRect(find.text('بحث عن جهاز'));
+    expect((hint.center.dy - box.center.dy).abs() < 1.5, true, reason: 'box $box hint $hint');
+    await k.stop(t);
+  });
 }

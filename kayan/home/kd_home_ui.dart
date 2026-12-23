@@ -1168,8 +1168,9 @@ class KdModeBar extends StatelessWidget {
           child: Ink(
             decoration: on ? const BoxDecoration(gradient: kdBtnFill) : null,
             child: InkWell(
-              focusColor: on ? const Color(0x40FFFFFF) : c.purple.withOpacity(0.18),
-              hoverColor: on ? const Color(0x14FFFFFF) : c.select,
+              // the same alpha for both states: a tile chosen under the mouse keeps the alpha it was first painted with
+              focusColor: on ? const Color(0x40FFFFFF) : c.purple.withAlpha(0x40),
+              hoverColor: on ? const Color(0x14FFFFFF) : c.purple.withAlpha(0x14),
               onTap: onTap,
               child: Stack(children: [
                 Positioned.fill(
@@ -1267,6 +1268,7 @@ class KdConnectButton extends StatelessWidget {
               enabled: !busy,
               child: InkWell(
                 focusColor: const Color(0x40FFFFFF),
+                hoverColor: const Color(0x1FFFFFFF), // the theme's own hover colour is solid and would hide the button
                 onTap: busy ? null : onPressed,
                 onSecondaryTapDown: (e) => onMore(e.globalPosition),
                 child: Padding(
@@ -1310,6 +1312,7 @@ class KdConnectButton extends StatelessWidget {
                   label: kdT('المزيد من طرق الاتصال', 'More ways to connect'),
                   child: InkWell(
                     focusColor: const Color(0x40FFFFFF),
+                    hoverColor: const Color(0x1FFFFFFF),
                     onTap: () => _menuBelow(context),
                     child: const SizedBox(
                       width: 26,
@@ -1661,7 +1664,10 @@ class _KdSearchFieldState extends State<KdSearchField> {
             _focus.unfocus();
           }
         },
-        child: TextField(
+        // Windows packs fields tighter; the box must fill its height
+        child: Theme(
+          data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+          child: TextField(
           controller: peerSearchTextController,
           focusNode: _focus,
           onChanged: (v) => peerSearchText.value = v,
@@ -1674,7 +1680,7 @@ class _KdSearchFieldState extends State<KdSearchField> {
             hoverColor: Colors.transparent,
             hintText: kdT('بحث عن جهاز', 'Search devices'),
             hintStyle: TextStyle(fontSize: 14.5, color: c.muted, height: 1.2),
-            contentPadding: const EdgeInsets.symmetric(vertical: 7),
+            contentPadding: const EdgeInsets.symmetric(vertical: 8.5),
             prefixIcon: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 9, end: 9),
                 child: KdIcon(KdIcons.search, size: 18, color: c.ink)),
@@ -1693,7 +1699,7 @@ class _KdSearchFieldState extends State<KdSearchField> {
             enabledBorder: line(c.fieldBorder),
             focusedBorder: line(const Color(0xFFD9A45B), 1.6),
           ),
-        ),
+        )),
       ),
     );
   }

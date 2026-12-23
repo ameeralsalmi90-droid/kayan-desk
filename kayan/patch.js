@@ -316,6 +316,21 @@ edit('flutter/lib/common.dart', s => {
   if (a < 0 || end < a) throw new Error('darkTheme block');
   let D = s.slice(a, end);
   D = rep(D, 'hoverColor: Color.fromARGB(255, 45, 46, 53),', 'hoverColor: Color(0xFF2A2231),');
+  // the purple tick and dot of the light theme can hardly be seen on the dark background
+  D = rep(D, '    radioTheme: radioTheme(),\n    checkboxTheme: checkboxTheme,\n', `    radioTheme: radioTheme().copyWith(
+        fillColor: MaterialStateProperty.resolveWith((s) => s.contains(MaterialState.disabled)
+            ? Colors.white38
+            : s.contains(MaterialState.selected)
+                ? const Color(0xFFE3B466)
+                : Colors.white70)),
+    checkboxTheme: checkboxTheme.copyWith(
+        checkColor: const MaterialStatePropertyAll(Colors.white),
+        fillColor: MaterialStateProperty.resolveWith((s) => !s.contains(MaterialState.selected)
+            ? Colors.transparent
+            : s.contains(MaterialState.disabled)
+                ? Colors.white24
+                : const Color(0xFF8E4BB0))),
+`);
   D = D.split('Color(0xFF18191E)').join('Color(0xFF120D16)').split('Color(0xFF24252B)').join('Color(0xFF1B1520)');
   return s.slice(0, a) + D + s.slice(end);
 });
@@ -366,6 +381,23 @@ edit('src/platform/windows.rs', s => {
     schtasks /Delete /F /TN \\"KAYAN DESK Update\\"
     {uninstall_amyuni_idd}`);
   return s;
+});
+
+// The customer edition is packed as KayanDeskClient.exe, but the service, shortcuts and update task start {app}.exe:
+// rename it after the copy, as an update already does. Without this a customer install has no working service.
+edit('src/platform/windows.rs', s => {
+  s = rep(s, `md \\"{path}\\"
+{copy_exe}
+reg add {subkey} /f
+`, `md \\"{path}\\"
+{copy_exe}
+{rename_exe}
+reg add {subkey} /f
+`);
+  return rep(s, `        copy_exe = copy_exe_cmd(&src_exe, &exe, &path)?,
+        import_config = get_import_config(&exe),`, `        copy_exe = copy_exe_cmd(&src_exe, &exe, &path)?,
+        rename_exe = rename_exe_cmd(&src_exe, &path)?,
+        import_config = get_import_config(&exe),`);
 });
 
 // ---------- 13. customer window: centred request with green/red buttons, then a slim tab on the right edge ----------

@@ -3,5 +3,4 @@
     <string name="app_name">KAYAN DESK</string>
     <string name="input_service_name">تحكم كيان ديسك</string>
     <string name="accessibility_service_description">يتيح لفنّي كيان التحكم بهذا الجوال أثناء مشاركة شاشته عبر كيان ديسك. يعمل فقط في جلسة سمحت بها، ويمكنك إيقافه من هنا في أي وقت.</string>
-    <string name="foreground_service_special_use_subtype">يبقي كيان ديسك جاهزاً لجلسات الدعم التي فعّلها صاحب الجهاز ويعرض إشعاره، دون التقاط الشاشة قبل موافقته.</string>
 </resources>

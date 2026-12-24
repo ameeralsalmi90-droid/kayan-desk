@@ -3,5 +3,5 @@
     <string name="app_name">KAYAN DESK</string>
     <string name="input_service_name">KAYAN DESK Input</string>
     <string name="accessibility_service_description">Lets a KAYAN technician control this phone while you share its screen with KAYAN DESK. It works only during a session you allowed, and you can turn it off here at any time.</string>
-    <string name="foreground_service_special_use_subtype">Keeps KAYAN DESK ready for the support sessions the owner turned on, and shows its notification, without capturing the screen before the owner approves.</string>
+    <string name="foreground_service_special_use_subtype" translatable="false">Keeps KAYAN DESK ready for the support sessions the owner turned on, and shows its notification, without capturing the screen before the owner approves.</string>
 </resources>

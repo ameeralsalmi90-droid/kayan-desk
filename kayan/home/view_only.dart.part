@@ -1,20 +1,22 @@
-
 // ---------- KAYAN DESK: "view only" is on before the session starts, or the session does not start ----------
 const String _kKdViewOnce = 'kd-view-once';
+const String _kKdWallKeep = 'kd-wall-keep';
 
 // null = nothing to do, start as always. The mark says that WE turned view-only on for this device, so the next
 // control session turns it off again; a view-only the user saved by hand is never touched.
 Stream<EventToUI>? kdViewOnlyStart(
     FFI ffi, SessionID sid, String id, bool want, Stream<EventToUI> Function() start) {
   final marked = bind.mainGetPeerFlutterOptionSync(id: id, k: _kKdViewOnce) == 'Y';
-  if (!want && !marked) return null;
+  final wall = ffi.kdWall != null;
+  final kept = !wall && bind.mainGetPeerFlutterOptionSync(id: id, k: _kKdWallKeep).isNotEmpty;
+  if (!want && !marked && !kept) return null;
   bool isOn() => bind.sessionGetToggleOptionSync(sessionId: sid, arg: kOptionToggleViewOnly);
   Stream<EventToUI> run() async* {
     try {
       if (want && !isOn()) {
         await bind.sessionToggleOption(sessionId: sid, value: kOptionToggleViewOnly);
         await bind.sessionSetFlutterOption(sessionId: sid, k: _kKdViewOnce, v: 'Y');
-      } else if (!want) {
+      } else if (!want && marked) {
         if (isOn()) await bind.sessionToggleOption(sessionId: sid, value: kOptionToggleViewOnly);
         await bind.sessionSetFlutterOption(sessionId: sid, k: _kKdViewOnce, v: '');
       }
@@ -22,13 +24,66 @@ Stream<EventToUI>? kdViewOnlyStart(
       debugPrint('view only: $e');
     }
     if (want && !isOn()) {
+      if (wall) {
+        ffi.kdWall!({
+          'name': 'msgbox',
+          'type': 'error',
+          'title': '',
+          'text': kdIsAr() ? 'تعذر تفعيل وضع المشاهدة.' : 'View only could not be turned on.'
+        });
+        return;
+      }
       msgBox(sid, 'custom-nocancel-error', kdIsAr() ? 'مشاهدة فقط' : 'View only',
           kdIsAr() ? 'تعذر تفعيل وضع المشاهدة، فلم تبدأ الجلسة.' : 'View only could not be turned on, so the session was not started.',
           '', ffi.dialogManager);
       return;
     }
+    if (wall) await kdWallTake(sid, id);
+    // the wall did not end properly (power cut): this session starts with the user's own settings
+    if (kept) await kdWallGiveBack(sid, id);
     yield* start();
   }
 
   return run();
+}
+
+// The monitoring room uses low quality, few pictures a second and no sound. The engine saves such choices per device,
+// so the user's own are noted first and put back when the screen closes.
+Future<void> kdWallTake(SessionID sid, String id) async {
+  try {
+    if (bind.mainGetPeerFlutterOptionSync(id: id, k: _kKdWallKeep).isEmpty) {
+      await bind.sessionSetFlutterOption(
+          sessionId: sid,
+          k: _kKdWallKeep,
+          v: jsonEncode({
+            'q': await bind.sessionGetImageQuality(sessionId: sid) ?? '',
+            'f': await bind.sessionGetOption(sessionId: sid, arg: 'custom-fps') ?? '',
+            's': bind.sessionGetToggleOptionSync(sessionId: sid, arg: 'disable-audio'),
+          }));
+    }
+    if (!bind.sessionGetToggleOptionSync(sessionId: sid, arg: 'disable-audio')) {
+      await bind.sessionToggleOption(sessionId: sid, value: 'disable-audio');
+    }
+    await bind.sessionSetImageQuality(sessionId: sid, value: 'low');
+    await bind.sessionSetCustomFps(sessionId: sid, fps: 5);
+  } catch (e) {
+    debugPrint('wall take: $e');
+  }
+}
+
+Future<void> kdWallGiveBack(SessionID sid, String id) async {
+  final s = bind.mainGetPeerFlutterOptionSync(id: id, k: _kKdWallKeep);
+  if (s.isEmpty) return;
+  try {
+    final m = jsonDecode(s) as Map<String, dynamic>;
+    final q = '${m['q']}';
+    await bind.sessionSetImageQuality(sessionId: sid, value: q.isEmpty ? 'balanced' : q);
+    await bind.sessionPeerOption(sessionId: sid, name: 'custom-fps', value: '${m['f']}');
+    if (bind.sessionGetToggleOptionSync(sessionId: sid, arg: 'disable-audio') != (m['s'] == true)) {
+      await bind.sessionToggleOption(sessionId: sid, value: 'disable-audio');
+    }
+    await bind.sessionSetFlutterOption(sessionId: sid, k: _kKdWallKeep, v: '');
+  } catch (e) {
+    debugPrint('wall give back: $e');
+  }
 }

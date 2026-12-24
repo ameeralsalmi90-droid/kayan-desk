@@ -121,6 +121,9 @@ module.exports = function ({ edit, rep, repRe, source }) {
       );` + s.slice(h + '          ).marginOnly(left: _kContentHMargin)\n        ]),\n      );'.length);
     cell("      const linkStyle = TextStyle(decoration: TextDecoration.underline);\n", '');
 
+    // ----- cameras and account: not in the customer edition, which only receives support -----
+    cell('        other(),\n        if (!bind.isIncomingOnly()) keyboardShortcuts(),', '        if (!isWeb && isWindows && !bind.isIncomingOnly() && kdNewUi()) const KdVisionCard(),\n        other(),\n        if (!bind.isIncomingOnly()) keyboardShortcuts(),');
+
     // ----- margins follow the reading direction -----
     s = s.replace(/\.marginOnly\(left: ([^(),]+)\)/g, '.kdStart($1)').replace(/\.marginOnly\(right: ([^(),]+)\)/g, '.kdEnd($1)');
     return s;

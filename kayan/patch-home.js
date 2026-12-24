@@ -7,6 +7,11 @@ module.exports = function ({ edit, rep, repRe }) {
   const L = 'flutter/lib/';
   const imp = "import 'package:flutter_hbb/desktop/pages/kd_home_ui.dart';\n";
   fs.writeFileSync(L + 'desktop/pages/kd_home_ui.dart', part('kd_home_ui.dart'));
+  for (const f of ['kd_wall_ui', 'kd_vision_ui', 'kd_vision_more', 'kd_plans_ui', 'kd_people_ui']) fs.writeFileSync(L + `desktop/pages/${f}.dart`, part(f + '.dart'));
+  for (const d of ['vision', 'plans']) {
+    fs.mkdirSync(L + 'kayan/' + d, { recursive: true });
+    for (const f of fs.readdirSync('kayan/' + d)) fs.writeFileSync(L + `kayan/${d}/${f}`, fs.readFileSync(`kayan/${d}/${f}`, 'utf8').replace(/\r\n/g, '\n'));
+  }
 
   // ----- title bar -----
   edit(L + 'desktop/widgets/tabbar_widget.dart', s => {
@@ -252,6 +257,7 @@ void Function(BuildContext context)? kdListMenu;
 
   // ----- view only from the start, and the time of the last connection -----
   edit(L + 'common.dart', s => {
+    s = rep(s, "import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';\n", "import 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart';\nimport 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';\n");
     s = rep(s, `    String? password,
     String? connToken,
     bool? isSharedPassword,
@@ -279,6 +285,8 @@ void Function(BuildContext context)? kdListMenu;
   if (isFileTransfer) {`, `    bool? isSharedPassword,
     bool kdViewOnly = false,
     String loginMethod = ''}) async {
+  // a screen of the monitoring room steps aside first: two sessions must not change one device's settings
+  await KdWall.yieldTo(id);
   // an open control session would only be brought to the front, with control: say so instead
   if (kdViewOnly && bind.peerGetSessionsCount(id: id, connType: ConnType.defaultConn.index) > 0) {
     showToast(kdIsAr()
@@ -292,7 +300,79 @@ void Function(BuildContext context)? kdListMenu;
         kdViewOnly: kdViewOnly,
         loginMethod: loginMethod,`);
   });
+  // the monitoring room can have a window of its own
+  edit(L + 'consts.dart', s => rep(s, 'const String kAppTypeDesktopTerminal = "terminal";\n', 'const String kAppTypeDesktopTerminal = "terminal";\nconst String kAppTypeKdWall = "kd wall";\n'));
+  edit(L + 'common.dart', s => rep(s, "  cm,\n  portForward,\n}", "  cm,\n  portForward,\n  kdWall,\n}"));
+  edit(L + 'main.dart', s => {
+    s = rep(s, "import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';\n", "import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';\nimport 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart';\n");
+    s = rep(s, `          kAppTypeDesktopTerminal,
+        );
+`, `          kAppTypeDesktopTerminal,
+        );
+        break;
+      case WindowType.KdWall:
+        desktopType = DesktopType.kdWall;
+        runMultiWindow(argument, kAppTypeKdWall);
+        break;
+`);
+    s = rep(s, `      widget = DesktopTerminalScreen(
+        params: argument,
+      );
+      break;
+`, `      widget = DesktopTerminalScreen(
+        params: argument,
+      );
+      break;
+    case kAppTypeKdWall:
+      widget = KdWallWindow(params: argument);
+      break;
+`);
+    return rep(s, `      await restoreWindowPosition(WindowType.Terminal, windowId: kWindowId!);
+      break;
+`, `      await restoreWindowPosition(WindowType.Terminal, windowId: kWindowId!);
+      break;
+    case kAppTypeKdWall:
+      await restoreWindowPosition(WindowType.KdWall, windowId: kWindowId!);
+      break;
+`);
+  });
+  edit(L + 'desktop/pages/desktop_home_page.dart', s => {
+    s = rep(s, "import 'package:flutter_hbb/consts.dart';\n", "import 'package:flutter_hbb/consts.dart';\nimport 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart';\n");
+    return rep(s, `      } else if (call.method == kWindowEventRemoteWindowCoords) {`, `      } else if (call.method.startsWith('kd_wall_')) {
+        return await KdWall.one.fromWindow(call.method, call.arguments);
+      } else if (call.method == kWindowEventRemoteWindowCoords) {`);
+  });
   edit(L + 'utils/multi_window_manager.dart', s => {
+    s = rep(s, "  Terminal,\n  Unknown\n", "  Terminal,\n  KdWall,\n  Unknown\n");
+    s = rep(s, "        return WindowType.Terminal;\n      default:", "        return WindowType.Terminal;\n      case 6:\n        return WindowType.KdWall;\n      default:");
+    s = rep(s, "  final List<int> _terminalWindows = List.empty(growable: true);\n", `  final List<int> _terminalWindows = List.empty(growable: true);
+  final List<int> _kdWallWindows = List.empty(growable: true);
+
+  /// The monitoring room's window: made once, then hidden and shown again like the others.
+  Future<int> kdOpenWall(String msg, String title) async {
+    if (_kdWallWindows.isNotEmpty) {
+      final id = _kdWallWindows.first;
+      await DesktopMultiWindow.invokeMethod(id, 'kd_wall_show', msg);
+      final w = WindowController.fromWindowId(id);
+      await w.show();
+      await w.focus();
+      await registerActiveWindow(id);
+      return id;
+    }
+    final w = await DesktopMultiWindow.createWindow(msg);
+    if (isWindows) w.setInitBackgroundColor(Colors.black);
+    w
+      ..setFrame(const Offset(0, 0) & const Size(1280, 760))
+      ..center()
+      ..setTitle(title);
+    if (isMacOS) Future.microtask(() => w.show());
+    _kdWallWindows.add(w.windowId);
+    await registerActiveWindow(w.windowId);
+    return w.windowId;
+  }
+`);
+    s = rep(s, "      case WindowType.Terminal:\n        return _terminalWindows;\n", "      case WindowType.Terminal:\n        return _terminalWindows;\n      case WindowType.KdWall:\n        return _kdWallWindows;\n");
+    s = rep(s, "        _terminalWindows.clear();\n", "        _terminalWindows.clear();\n        break;\n      case WindowType.KdWall:\n        _kdWallWindows.clear();\n        break;\n");
     s = rep(s, `    String? connToken,
   }) async {
     var params = {
@@ -345,6 +425,8 @@ void Function(BuildContext context)? kdListMenu;
       kdViewOnly: widget.kdViewOnly,
       switchUuid: widget.switchUuid,`);
   });
+  // the monitoring room never sends anything to a watched device, not even the first mouse position
+  edit(L + 'models/input_model.dart', s => rep(s, "  Future<void> moveMouse(double x, double y) async {\n", "  Future<void> moveMouse(double x, double y) async {\n    if (parent.target?.kdWall != null) return;\n"));
   edit(L + 'models/model.dart', s => {
     s = rep(s, `    int? display,
     List<int>? displays,
@@ -374,6 +456,38 @@ void Function(BuildContext context)? kdListMenu;
           .catchError((e) => debugPrint('kd-last: \$e'));
     }
 `);
+    // ----- monitoring room: a light session object in the main window, whose messages go to its tile -----
+    s = rep(s, `  FFI(SessionID? sId) {
+`, `  /// KAYAN DESK monitoring room: gets every message of this session first; true = dealt with
+  final bool Function(Map<String, dynamic> evt)? kdWall;
+
+  FFI(SessionID? sId, {this.kdWall}) {
+`);
+    s = rep(s, `    serverModel = ServerModel(WeakReference(this));
+`, `    // the global models start timers and listeners of their own: the room shares the program's
+    serverModel = kdWall != null ? gFFI.serverModel : ServerModel(WeakReference(this));
+`);
+    for (const [f, C] of [['userModel', 'UserModel'], ['peerTabModel', 'PeerTabModel'], ['abModel', 'AbModel'], ['groupModel', 'GroupModel']])
+      s = rep(s, `    ${f} = ${C}(WeakReference(this));\n`, `    ${f} = kdWall != null ? gFFI.${f} : ${C}(WeakReference(this));\n`);
+    s = rep(s, `    shortcutModel = ShortcutModel(WeakReference(this));
+`, `    shortcutModel = ShortcutModel(WeakReference(this));
+    if (kdWall != null) {
+      recentPeersModel = gFFI.recentPeersModel;
+      favoritePeersModel = gFFI.favoritePeersModel;
+      lanPeersModel = gFFI.lanPeersModel;
+      return;
+    }
+`);
+    s = rep(s, `    return (evt) async {
+      var name = evt['name'];
+      if (name == 'msgbox') {`, `    return (evt) async {
+      if (parent.target?.kdWall?.call(evt) == true) return;
+      var name = evt['name'];
+      if (name == 'msgbox') {`);
+    // "use all my displays" would move the main window
+    s = rep(s, `    if (!isCache) {
+      tryUseAllMyDisplaysForTheRemoteSession(peerId);`, `    if (!isCache && parent.target?.kdWall == null) {
+      tryUseAllMyDisplaysForTheRemoteSession(peerId);`);
     return s + part('view_only.dart.part');
   });
 

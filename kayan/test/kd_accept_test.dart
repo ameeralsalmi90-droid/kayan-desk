@@ -460,7 +460,7 @@ void main() {
     await k.settle(t);
     await t.tap(find.text('غرفة المتابعة'));
     await k.settle(t);
-    expect(find.text('غرفة المتابعة غير متاحة في هذه النسخة'), findsOneWidget);
+    expect(find.textContaining('أضف الأجهزة التي تريد مشاهدة'), findsOneWidget); // empty: nothing is watched
     expect(opened(k), isEmpty);
     const quiet = {'translate', 'mainGetLocalOption', 'getLocalFlutterOption', 'mainGetMyId', 'mainGetError', 'mainGetOption', 'mainGetConnectStatus', 'mainIsUsingPublicServer', 'mainGetOptionSync', 'mainGetPeerFlutterOptionSync', 'queryOnlines', 'mainGetBuildinOption'};
     final extra = k.e.calls.skip(n).map((c) => c.$1).where((c) => !quiet.contains(c) && !c.startsWith('is') && !c.startsWith('mainIs')).toSet();

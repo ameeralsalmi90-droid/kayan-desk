@@ -49,6 +49,7 @@ sed -i 's|textEditingValue.text.replaceAll(" ", "")|textEditingValue.text.replac
 # Tajawal (SIL Open Font License), the KAYAN identity font, bundled here: no download during the build
 mkdir -p flutter/assets/kayan-fonts
 cp kayan/fonts/* flutter/assets/kayan-fonts/
+node kayan/check-customer.js  # no laboratory, invented data or real cameras in what customers get
 KD_SERVER="$SERVER" KD_PUBKEY="$PUBKEY" node kayan/patch.js
 grep -n "OVERWRITE_SETTINGS: RwLock\|HARD_SETTINGS: RwLock" "$CFG" | cut -c1-160
 echo "KAYAN DESK branding applied"

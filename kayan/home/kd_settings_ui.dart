@@ -6,7 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/kd_home_ui.dart';
+import 'package:flutter_hbb/desktop/pages/kd_plans_ui.dart';
+import 'package:flutter_hbb/desktop/pages/kd_vision_ui.dart';
+import 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart' show KdBtn;
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 /// Margins that follow the reading direction (the original ones were fixed to left/right).
@@ -337,5 +341,26 @@ class _KdUpdateCheckState extends State<KdUpdateCheck> {
         if (_said.isNotEmpty) Text(_said, style: TextStyle(color: _bad ? Theme.of(context).colorScheme.error : c.ink)),
       ]),
     );
+  }
+}
+
+/// The cameras are off until somebody wants them; the plans appear only where their service is part of the build.
+class KdVisionCard extends StatelessWidget {
+  const KdVisionCard({Key? key}) : super(key: key);
+  @override
+  Widget build(BuildContext context) {
+    return KdSettingsCard(title: kdT('الكاميرات والحساب', 'Cameras and account'), children: [
+      Obx(() => Row(children: [
+            KvSwitch(kdT('إظهار تبويب «كاميرات المراقبة»', 'Show the "Cameras" tab'), kdVisionOn.value, kdVisionSet),
+          ])),
+      Text(kdT('متوقف افتراضياً. عند إيقافه تتوقف كل صور الكاميرات وتبقى إعداداتها.', 'Off by default. Switching it off stops every camera picture and keeps the settings.'), style: TextStyle(fontSize: 12.5, color: KdColors.of(context).muted)),
+      if (kdPlansReady())
+        Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(spacing: 8, runSpacing: 6, children: [
+              KdBtn(icon: KdIcons.star, main: true, text: kdT('الباقات والاشتراكات', 'Plans and subscriptions'), onTap: () => kdPlansOpen(context)),
+              KdBtn(icon: KdIcons.people, text: kdT('المستخدمون والصلاحيات', 'Users and rights'), onTap: () => kdPlansOpen(context, KdPlansTab.users)),
+            ])),
+    ]);
   }
 }

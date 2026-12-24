@@ -14,6 +14,8 @@ import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/pages/kd_vision_ui.dart';
+import 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -305,7 +307,7 @@ RelativeRect kdMenuAt(BuildContext context, Offset p) {
 }
 
 // ---------- top bar ----------
-/// 0 = connect, 1 = my devices, 2 = monitoring room
+/// 0 = connect, 1 = my devices, 2 = monitoring room, 3 = cameras (only when switched on in the settings)
 final RxInt kdTop = 0.obs;
 int _kdLastBarTap = 0;
 
@@ -331,10 +333,11 @@ class KdTopBar extends StatelessWidget {
       child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: LayoutBuilder(builder: (context, box) => Obx(() {
         // larger text counts as a narrower bar, and so does the new-version mark
         final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) - (kdNextVersion.value.isEmpty ? 0 : 44);
-        final showWord = w >= (kdIsAr() ? 830 : 870);
-        final showNav = w >= (kdIsAr() ? 670 : 740);
+        final cams = kdVisionOn.value ? 150 : 0; // one more name in the bar
+        final showWord = w >= (kdIsAr() ? 830 : 870) + cams;
+        final showNav = w >= (kdIsAr() ? 670 : 740) + cams;
         final tight = w < 480;
-        final gap = ((w - 830) / 227).clamp(0.0, 1.0);
+        final gap = ((w - 830 - cams) / 227).clamp(0.0, 1.0);
         return Stack(children: [
           // empty parts of the bar move the window; a double click maximizes it
           Positioned.fill(
@@ -371,6 +374,7 @@ class KdTopBar extends StatelessWidget {
                 item(1, KdIcons.monitor, kdT('أجهزتي', 'My devices'), 21),
                 space,
                 item(2, KdIcons.grid, kdT('غرفة المتابعة', 'Monitoring'), 21),
+                if (kdVisionOn.value) ...[space, item(3, kvCamIcon, kdT('كاميرات المراقبة', 'Cameras'), 21)],
               ]);
             }),
             const Spacer(),
@@ -674,6 +678,7 @@ class _KdHomeShellState extends State<KdHomeShell> {
   void initState() {
     super.initState();
     kdReloadFavs();
+    WidgetsBinding.instance.addPostFrameCallback((_) => kdVisionLoad());
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       kdLastCache.clear();
       kdTick.value++;
@@ -702,12 +707,13 @@ class _KdHomeShellState extends State<KdHomeShell> {
         widget.notices,
         Expanded(
           child: Obx(() => IndexedStack(
-                index: kdTop.value == 2 ? 1 : 0,
+                index: kdTop.value == 3 && kdVisionOn.value ? 2 : (kdTop.value == 2 ? 1 : 0),
                 sizing: StackFit.expand,
-                children: [widget.page, const KdMonitoringPage()],
+                children: [widget.page, const KdWallPage(), if (kdVisionOn.value) const KdVisionPage()],
               )),
         ),
-        const KdFooter(),
+        // the wall takes the footer's place too
+        Obx(() => kdTop.value >= 2 ? const SizedBox() : const KdFooter()),
       ])),
     );
   }
@@ -1685,16 +1691,15 @@ bool kdStillLoading(String list) =>
     !kdLoaded.contains(list) && DateTime.now().difference(_kdStarted) < const Duration(seconds: 6);
 
 // ---------- support request: prepared here, copied by the user, never sent by the program ----------
-void kdSupportDialog({bool monitoring = false}) {
+void kdSupportDialog() {
   final who = TextEditingController();
-  final what = TextEditingController(
-      text: monitoring ? kdT('أرغب في تفعيل غرفة المتابعة.', 'I would like the monitoring room.') : '');
+  final what = TextEditingController();
   final id = gFFI.serverModel.serverId.text.replaceAll(RegExp(r'\s'), '');
   final masked = id.length > 3 ? '••• ${id.substring(id.length - 3)}' : '•••';
   gFFI.dialogManager.show((setState, close, context) {
     final c = KdColors.of(context);
     String preview() => [
-          monitoring ? kdT('طلب تفعيل غرفة المتابعة', 'Monitoring room request') : kdT('طلب دعم كيان', 'KAYAN support request'),
+          kdT('طلب دعم كيان', 'KAYAN support request'),
           '${kdT('الاسم أو الفرع', 'Name or branch')}: ${who.text.trim().isEmpty ? '—' : who.text.trim()}',
           '${kdT('التفاصيل', 'Details')}: ${what.text.trim().isEmpty ? '—' : what.text.trim()}',
           '${kdT('آخر المعرّف', 'End of ID')}: \u2066$masked\u2069',
@@ -1706,7 +1711,7 @@ void kdSupportDialog({bool monitoring = false}) {
     }
 
     return CustomAlertDialog(
-      title: Text(monitoring ? kdT('طلب تفعيل غرفة المتابعة', 'Ask for the monitoring room') : kdT('طلب دعم كيان', 'KAYAN support')),
+      title: Text(kdT('طلب دعم كيان', 'KAYAN support')),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
             controller: who,
@@ -1739,75 +1744,6 @@ void kdSupportDialog({bool monitoring = false}) {
       onCancel: close,
     );
   });
-}
-
-class KdMonitoringPage extends StatelessWidget {
-  const KdMonitoringPage({Key? key}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final c = KdColors.of(context);
-    Widget need(String t) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Container(width: 6, height: 6, decoration: BoxDecoration(color: c.gold, shape: BoxShape.circle))),
-            const SizedBox(width: 10),
-            Expanded(child: Text(t, style: TextStyle(fontSize: 14.5, height: 1.5, color: c.ink))),
-          ]),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12.7, 18.7, 12.7, 14.7),
-      child: KdPanel(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Center(
-                  child: Container(
-                      width: 60,
-                      height: 60,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.header, shape: BoxShape.circle, border: Border.all(color: kdCardGold, width: 1.2)),
-                      child: KdIcon(KdIcons.grid, size: 28, color: c.accentText)),
-                ),
-                const SizedBox(height: 14),
-                Text(kdT('غرفة المتابعة غير متاحة في هذه النسخة', 'The monitoring room is not available in this version'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: c.ink)),
-                const SizedBox(height: 8),
-                Text(kdT('لا تُعرض أي شاشة ولا يبدأ أي بث من هنا. قبل تشغيلها يلزم:',
-                        'No screen is shown and nothing is streamed from here. It still needs:'),
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.muted, height: 1.5)),
-                const SizedBox(height: 12),
-                need(kdT('نسخة من البرنامج تحتوي على وحدة المتابعة', 'A version of the program that includes monitoring')),
-                need(kdT('اشتراك يشمل المتابعة وصلاحية لحسابك', 'A plan with monitoring and permission for your account')),
-                need(kdT('موافقة أصحاب الأجهزة التي ستُتابع', 'Consent from the owners of the monitored devices')),
-                const SizedBox(height: 16),
-                Center(
-                  child: DecoratedBox(
-                    decoration: kdBtnBox(12),
-                    child: FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(180, 42),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                    onPressed: () => kdSupportDialog(monitoring: true),
-                    child: Text(kdT('تجهيز طلب التفعيل', 'Prepare a request')),
-                  )),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // ---------- search, always visible; the text is the same one the lists already filter by ----------

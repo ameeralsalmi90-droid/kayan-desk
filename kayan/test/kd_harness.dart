@@ -40,6 +40,8 @@ class Kd {
   void Function()? _free;
   final List<(int, String, dynamic)> windows = []; // messages that open session windows
   final List<String> windowCalls = [];
+  final List<(String, dynamic)> between = []; // messages between the program's windows
+  int sounds = 0;
 
   static final Map<String, dynamic> _ar = jsonDecode(File('test/kd_ar.json').readAsStringSync());
   static Map<String, dynamic> get arabic => _ar;
@@ -138,10 +140,12 @@ class Kd {
       return null;
     });
     m.setMockMethodCallHandler(const MethodChannel('mixin.one/flutter_multi_window_channel'), (call) async {
+      between.add((call.method, call.arguments['arguments']));
       if (call.method.startsWith('new_')) windows.add((windows.length, 'createWindow', call.arguments['arguments']));
       return null;
     });
     m.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemSound.play' && '${call.arguments}'.contains('alert')) sounds++;
       if (call.method == 'Clipboard.setData') clipboard = call.arguments['text'];
       if (call.method == 'Clipboard.getData') return clipboard == null ? null : {'text': clipboard};
       if (call.method == 'Clipboard.hasStrings') return {'value': clipboard != null};

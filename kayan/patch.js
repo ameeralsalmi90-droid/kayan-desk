@@ -231,7 +231,46 @@ edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
   s = rep(s, '      if (!isOutgoingOnly) buildIDBoard(context),\n', '      if (!isOutgoingOnly) kdIdCard(),\n');
   s = rep(s, '      if (!isOutgoingOnly) buildPasswordBoard(context),\n', '      if (!isOutgoingOnly) kdSafetyNote(),\n');
   s = rep(s, '    if (isIncomingOnly) {\n      children.addAll([', '    if (isIncomingOnly && kdLegacyStatus) {\n      children.addAll([');
-  s = rep(s, '                Expanded(child: Container())\n', '                Expanded(child: Container()),\n                if (isIncomingOnly) const KdUpdateNote(side: true),\n                kdSideFooter(onSettings: isIncomingOnly ? null : () => DesktopTabPage.onAddSetting()),\n');
+  s = rep(s, '                Expanded(child: Container())\n', `                Expanded(child: Container()),
+                if (!isIncomingOnly) kdSideFooter(onSettings: () => DesktopTabPage.onAddSetting()),
+                // the window is as high as its content: the strip and the footer count too, also when the strip comes or goes
+                if (isIncomingOnly)
+                  NotificationListener<SizeChangedLayoutNotification>(
+                    onNotification: (_) {
+                      Future.delayed(const Duration(milliseconds: 50), () {
+                        if (mounted && isInHomePage()) _updateWindowSize();
+                      });
+                      return true;
+                    },
+                    child: SizeChangedLayoutNotifier(
+                      child: Column(key: _kdFootKey, mainAxisSize: MainAxisSize.min, children: [
+                        const KdUpdateNote(side: true),
+                        kdSideFooter(),
+                      ]),
+                    ),
+                  ),
+`);
+  s = rep(s, '  final GlobalKey _childKey = GlobalKey();\n', '  final GlobalKey _childKey = GlobalKey();\n  final GlobalKey _kdFootKey = GlobalKey();\n');
+  s = rep(s, '      final size = renderObject.size;\n      if (size != imcomingOnlyHomeSize) {', `      final foot = _kdFootKey.currentContext?.size?.height ?? 0;
+      final size = Size(renderObject.size.width, renderObject.size.height + foot);
+      if (size != imcomingOnlyHomeSize) {`);
+  s = rep(s, `        alignment: Alignment.centerRight,
+        child: OutlinedButton(
+          onPressed: () {
+            SystemNavigator.pop();`, `        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+              foregroundColor: kdLavender,
+              backgroundColor: Colors.transparent,
+              side: const BorderSide(color: Color(0xFF8E4FB0)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+          onPressed: () {
+            SystemNavigator.pop();`);
+  s = rep(s, `? translate('Quit') : quitButtonText),
+        ),
+      ).marginAll(14);`, `? translate('Quit') : quitButtonText),
+        ),
+      ).marginSymmetric(horizontal: 20, vertical: 14);`);
   return s;
 });
 edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                Icon(

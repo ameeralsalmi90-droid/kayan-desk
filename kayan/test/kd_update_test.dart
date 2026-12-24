@@ -64,10 +64,32 @@ void main() {
       await k.start(t, size: Size(380 * dpr, 640 * dpr), dpr: dpr);
       await t.pump(const Duration(seconds: 21));
       await k.settle(t);
+      // the program sets its own window size: look at the page in exactly that window
+      Future<void> fit() async {
+        await t.pump(const Duration(milliseconds: 400));
+        final home = getIncomingOnlyHomeSize();
+        t.view.physicalSize = home * dpr;
+        await k.settle(t);
+        final foot = t.getRect(find.text('English'));
+        expect(foot.bottom <= home.height, true, reason: 'footer $foot in $home');
+        expect(home.height - foot.bottom < 40, true, reason: 'no empty space: $foot in $home');
+        expect(t.takeException(), isNull);
+      }
+
+      await fit();
+      if (name == 'done') {
+        final before = getIncomingOnlyHomeSize().height;
+        final gold = matchesGoldenFile('shots/upd_customer_done.png');
+        await expectLater(find.byType(MaterialApp), gold);
+        await t.tap(done);
+        await k.settle(t);
+        await fit();
+        expect(getIncomingOnlyHomeSize().height < before, true, reason: 'the window gives the space back');
+      }
       expect(find.textContaining('يتوفر الإصدار 9.0.0'), name == 'new' ? findsOneWidget : findsNothing);
-      expect(find.textContaining('تم التحديث إلى الإصدار'), name == 'done' ? findsOneWidget : findsNothing);
+      expect(find.textContaining('تم التحديث إلى الإصدار'), findsNothing);
       expect(t.takeException(), isNull);
-      if (name != 'none') await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/upd_customer_$name.png'));
+      if (name == 'new') await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/upd_customer_$name.png'));
       await k.stop(t);
     });
   }

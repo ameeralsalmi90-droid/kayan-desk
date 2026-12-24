@@ -119,7 +119,7 @@ KvScenario kvScenario(String code, KvExample x) {
       final s = 13 * 3600; // one in the morning
       ev('motion', s, {}, KvSignal.simulated, x == KvExample.missing ? KvHealth.weak : KvHealth.good);
       if (no) ev('schedule.exception', s - 600, {'reason': 'cleaning', 'until': t0.add(Duration(seconds: s + 3600)).toIso8601String()});
-      return end(s + 60, up ? 'حركة الساعة 1 ليلاً' : no ? 'تنظيف معتمد' : 'المصدر ضعيف', up ? 'Movement at 1 am' : no ? 'Approved cleaning' : 'A weak source');
+      return end(s + 60, up ? 'حركة الساعة 1 ليلاً' : no ? 'تنظيف معتمد' : 'إشارة الجهاز ضعيفة', up ? 'Movement at 1 am' : no ? 'Approved cleaning' : 'A weak signal');
     case 'R21':
       if (no) ev('maintenance', 0);
       ev('source.state', 1, {'state': x == KvExample.missing ? 'still' : 'frozen'});
@@ -229,7 +229,7 @@ KvScenario kvScenario(String code, KvExample x) {
         ev('source.state', i * 600 + 60, {'state': 'good'});
       }
       if (x == KvExample.missing) ev('clock.state', 1900, {'state': 'gap'});
-      return end(4000, up ? '5 انقطاعات قصيرة' : no ? 'أثناء صيانة مخططة' : 'سجل المصدر ناقص', up ? '5 short interruptions' : no ? 'During planned work' : 'The record is incomplete');
+      return end(4000, up ? '5 انقطاعات قصيرة' : no ? 'أثناء صيانة مخططة' : 'سجل الجهاز ناقص', up ? '5 short interruptions' : no ? 'During planned work' : 'The record is incomplete');
     case 'R46':
       ev('archive.sample', 0, {'state': up ? 'gap' : no ? 'ok' : 'denied'});
       return end(5, up ? 'فجوة في الفترة المطلوبة' : no ? 'القناة والوقت مطابقان' : 'رُفضت القراءة', up ? 'A gap at that time' : no ? 'Channel and time fit' : 'Reading refused');

@@ -790,11 +790,11 @@ class KdLimits extends StatelessWidget {
     final max = b['limits'][kind] as int, had = (b['select'][kind] as List?)?.cast<String>(), pick = {...?had};
     final all = <String, String>{
       if (kind == 'desk') ...{for (final e in kdWallKnown().entries) e.key: e.value} else for (final s in kvNow?.sources ?? const []) for (final c in s.channels) c.id: '${s.name} · ${c.name}',
-      for (final x in pick) if (kind == 'desk' ? !kdWallKnown().containsKey(x) : !(kvNow?.sources ?? const []).any((s) => s.channels.any((c) => c.id == x))) x: kdT('مصدر على جهاز آخر', 'A source on another computer'),
+      for (final x in pick) if (kind == 'desk' ? !kdWallKnown().containsKey(x) : !(kvNow?.sources ?? const []).any((s) => s.channels.any((c) => c.id == x))) x: kdT('مضاف على كمبيوتر آخر', 'Added on another computer'),
     };
     return kvDialog(context, title, width: 460, (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(kdT('اختر حتى $max. المختار ${pick.length}.', 'Choose up to $max. Chosen: ${pick.length}.')),
-          if (all.isEmpty) Text(kdT('لا توجد مصادر على هذا الجهاز بعد', 'There are no sources on this computer yet'), style: TextStyle(color: KdColors.of(context).muted)),
+          if (all.isEmpty) Text(kdT('لا توجد أجهزة مضافة على هذا الكمبيوتر بعد', 'No devices were added on this computer yet'), style: TextStyle(color: KdColors.of(context).muted)),
           for (final e in all.entries) CheckboxListTile(dense: true, contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: Text(e.value), value: pick.contains(e.key), onChanged: (v) => set(() => v! ? (pick.length < max ? pick.add(e.key) : kvSay(const KbError('limit'))) : pick.remove(e.key))),
         ]), actions: (context, set) => [
           KbAct(KdIcons.target, kdT('حفظ', 'Save'), main: true, () async { await p.post('/bill/select', {'branch': b['id'], 'kind': kind, 'list': pick.toList()}); await p.refresh(); if (context.mounted) Navigator.pop(context); })

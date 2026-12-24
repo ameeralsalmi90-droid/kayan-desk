@@ -428,7 +428,7 @@ final List<KvRule> _first = [
         first = m;
         yield m.health_ == KvHealth.good && m.clockGood
             ? v.f(m, '$z@${m.id}', _a, 'حركة خارج ساعات التشغيل', 'Movement outside working hours')
-            : v.f(m, '$z@${m.id}', _u, 'حركة محتملة والمصدر ضعيف', 'Perhaps movement; the source is weak', missing: 'view');
+            : v.f(m, '$z@${m.id}', _u, 'حركة محتملة وإشارة الجهاز ضعيفة', 'Perhaps movement; the signal of the device is weak', missing: 'view');
       }
     }
   }),
@@ -482,7 +482,7 @@ final List<KvRule> _first = [
       }
     }
   }),
-  KvRule('R23', 'بث يعمل وأرشيف غير متاح', 'Live works, archive not available', 'لا يمكن قراءة الأرشيف من المصدر', 'The archive cannot be read from the source', 'افتح التشخيص المحلي وافحص صلاحية القراءة والقرص', 'Open the local diagnosis: reading right and disk', KvNeeds.health, [
+  KvRule('R23', 'بث يعمل وأرشيف غير متاح', 'Live works, archive not available', 'لا يمكن قراءة الأرشيف من الجهاز', 'The archive cannot be read from the device', 'افتح التشخيص المحلي وافحص صلاحية القراءة والقرص', 'Open the local diagnosis: reading right and disk', KvNeeds.health, [
     _p('hold', 'المدة', 'For', _min, 10, 1, 240),
   ], {}, 'camera', (v) sync* {
     for (final d in {for (final e in v.of('archive.state')) e.device}) {
@@ -490,22 +490,22 @@ final List<KvRule> _first = [
       if ({'good', 'unsupported'}.contains(e.s('state')) || v.now.difference(e.at) < v.min('hold')) continue;
       // only the recorder itself may say that recording stopped
       yield e.s('state') == 'stopped' && e.b('confirmed')
-          ? v.f(e, d, _a, 'أكد المصدر توقف التسجيل', 'The source confirmed that recording stopped')
+          ? v.f(e, d, _a, 'أكد الجهاز توقف التسجيل', 'The device confirmed that recording stopped')
           : v.f(e, d, _u, 'تعذرت قراءة الأرشيف، ولا يعني ذلك توقف التسجيل', 'The archive could not be read; recording may still be running', missing: e.s('state') == 'denied' ? 'permission' : 'archive');
     }
   }),
-  KvRule('R24', 'اختلاف التوقيت أو مصدر ناقص', 'Clock differs or source incomplete', 'ساعة المصدر بعيدة عن الوقت الصحيح أو فُقدت أحداث منه', 'The source clock is off, or events from it are missing', 'اضبط ساعة المصدر ثم أعد التقييم', 'Set the clock of the source, then evaluate again',
+  KvRule('R24', 'اختلاف التوقيت أو أحداث ناقصة', 'Clock differs or events missing', 'ساعة الجهاز بعيدة عن الوقت الصحيح أو فُقدت أحداث منه', 'The device clock is off, or events from it are missing', 'اضبط ساعة الجهاز ثم أعد التقييم', 'Set the clock of the device, then evaluate again',
       KvNeeds.health, [
     _p('skew', 'فرق مسموح', 'Allowed difference', _sec, 2, 1, 60),
   ], {}, 'camera', (v) sync* {
     for (final d in {for (final e in v.of('clock.state')) e.device}) {
       final e = v.last('clock.state', where: (e) => e.device == d)!;
       if (e.s('state') == 'gap') {
-        yield v.f(e, d, _u, 'أحداث مفقودة من المصدر', 'Events are missing from the source', missing: 'events');
+        yield v.f(e, d, _u, 'أحداث مفقودة من الجهاز', 'Events are missing from the device', missing: 'events');
       } else if (!e.data.containsKey('skew_ms')) {
-        yield v.f(e, d, _u, 'لم تُقَس ساعة المصدر', 'The source clock was not measured', missing: 'clock');
+        yield v.f(e, d, _u, 'لم تُقَس ساعة الجهاز', 'The device clock was not measured', missing: 'clock');
       } else if (e.n('skew_ms').abs() > v.p('skew') * 1000) {
-        yield v.f(e, d, _a, 'ساعة المصدر غير صحيحة', 'The source clock is wrong');
+        yield v.f(e, d, _a, 'ساعة الجهاز غير صحيحة', 'The device clock is wrong');
       }
     }
   }),

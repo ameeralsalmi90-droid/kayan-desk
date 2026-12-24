@@ -556,7 +556,7 @@ class KvService extends ChangeNotifier {
       throw switch (e.fail) {
         KvFail.denied => const KvRefused('login', 'اسم المستخدم أو كلمة المرور غير صحيحة. لم تُكرَّر المحاولة', 'Wrong user or password. It was not tried again'),
         KvFail.unreachable => const KvRefused('address', 'لا يرد الجهاز على هذا العنوان والمنفذ', 'Nothing answers at this address and port'),
-        _ => KvRefused('device', 'رد الجهاز غير مفهوم. جرّب مسار البث المباشر', 'The device answered in an unknown way. Try its stream path'),
+        _ => KvRefused('device', 'رد الجهاز غير مفهوم. اكتب مسار البث إن كنت تعرفه', 'The device answered in an unknown way. Write its stream path if you know it'),
       };
     } finally {
       o.close();

@@ -376,7 +376,7 @@ final List<KvRule> kvRulesMore = [
           : v.f(p, p.s('ref'), _u, 'الفترتان غير متماثلتين', 'The two periods are not alike', missing: 'comparison');
     }
   }),
-  KvRule('R45', 'مؤشرات صيانة استباقية', 'Early signs for maintenance', 'تكرر فقد الصورة أو إعادة الاتصال', 'The picture was lost or reconnected again and again', 'خطّط لفحص المصدر. لا موعد عطل مؤكد', 'Plan a check. No certain date of failure', KvNeeds.health, [
+  KvRule('R45', 'مؤشرات صيانة استباقية', 'Early signs for maintenance', 'تكرر فقد الصورة أو إعادة الاتصال', 'The picture was lost or reconnected again and again', 'خطّط لفحص الجهاز. لا موعد عطل مؤكد', 'Plan a check. No certain date of failure', KvNeeds.health, [
     _p('times', 'عدد الانقطاعات', 'Interruptions', ('مرات', 'times'), 4, 2, 100),
     _p('hours', 'خلال', 'Within', ('ساعة', 'hours'), 24, 1, 48),
   ], {'maintenance': ('صيانة مخططة', 'Planned maintenance')}, 'camera', (v) sync* {
@@ -396,10 +396,10 @@ final List<KvRule> kvRulesMore = [
       }
       final disk = _dev(v, 'archive.state', d);
       if (disk != null && disk.s('state') == 'degraded' && good) {
-        yield v.f(disk, d, _r, 'المصدر أعلن تدهور وحدة التخزين', 'The source reports that its storage is getting worse');
+        yield v.f(disk, d, _r, 'الجهاز أعلن تدهور وحدة التخزين', 'The device reports that its storage is getting worse');
       } else if (first != null && good && n >= v.p('times')) {
         // a source that is down now is a confirmed fault (R21), not a forecast
-        yield v.f(first, d, _r, 'انقطع المصدر $n مرات: يُنصح بفحصه', 'The source dropped $n times: a check is advised');
+        yield v.f(first, d, _r, 'انقطع الجهاز $n مرات: يُنصح بفحصه', 'The device dropped $n times: a check is advised');
       } else if (first != null && good && n == v.p('times') - 1 && _dev(v, 'clock.state', d)?.s('state') == 'gap') {
         yield v.f(first, d, _u, 'مؤشر تدهور والسجل ناقص', 'A sign of trouble; the record is incomplete', missing: 'events');
       }

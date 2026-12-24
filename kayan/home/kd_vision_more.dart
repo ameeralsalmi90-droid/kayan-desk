@@ -48,7 +48,7 @@ Widget kvCaps(KvChannel c) => Wrap(spacing: 5, runSpacing: 4, children: [
 Future<void> kvAddSource(BuildContext context, KvService x) async {
   final host = TextEditingController(), port = TextEditingController(text: '80'), user = TextEditingController(), pass = TextEditingController(), path = TextEditingController(), name = TextEditingController();
   final shop = TextEditingController(), prefix = TextEditingController(text: kdT('كاميرا', 'Camera')), names = <String, TextEditingController>{}, pick = <String>{};
-  var kind = KvKind.recorder, step = 0, busy = false, said = '', branch = x.engine.branches.values.where((b) => !b.lab).firstOrNull?.id ?? '';
+  var kind = KvKind.recorder, step = 0, busy = false, more = false, said = '', branch = x.engine.branches.values.where((b) => !b.lab).firstOrNull?.id ?? '';
   KvSource? found;
   Object? err;
   await kvDialog(context, kdT('إضافة كاميرا أو مسجل', 'Add a camera or recorder'), width: 720, (context, set) {
@@ -89,9 +89,16 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
             KvField(port, kdT('المنفذ', 'Port'), ltr: true, width: 76),
             KvField(user, kdT('مستخدم للمشاهدة فقط', 'View-only user'), ltr: true),
             KvField(pass, kdT('كلمة المرور', 'Password'), ltr: true, secret: true),
-            KvField(path, kdT('مسار البث (للكاميرا بلا ONVIF)', 'Stream path (camera without ONVIF)'), ltr: true, width: 230),
           ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Text(kdT('المستخدم وكلمة المرور من الجهاز نفسه (الكاميرا أو المسجل)، وليسا من حساب كيان.', 'The user and password are those of the device itself (camera or recorder), not of your KAYAN account.'), style: TextStyle(fontSize: 12, color: c.muted)),
+          const SizedBox(height: 6),
+          // few need it; a path already written is never hidden
+          if (more || path.text.isNotEmpty)
+            KvField(path, kdT('مسار البث (للكاميرا بلا ONVIF)', 'Stream path (camera without ONVIF)'), ltr: true, width: 230)
+          else
+            TextButton(onPressed: () => set(() => more = true), child: Text(kdT('خيارات إضافية', 'More options'))),
+          const SizedBox(height: 6),
           Text(kdT('لا يبحث البرنامج في شبكتك ولا يجرّب كلمات مرور. تُحفظ كلمة المرور مشفّرة لحساب ويندوز هذا فقط.', 'The program never scans your network and never tries passwords. The password is kept encrypted for this Windows account only.'), style: TextStyle(fontSize: 12, color: c.muted)),
         ],
       ]);
@@ -172,6 +179,7 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
                 step = 1;
               } catch (e) {
                 err = e;
+                if (e is KvRefused && e.code == 'device') more = true; // the message asks for the stream path
               }
               if (context.mounted) set(() => busy = false);
             }),
@@ -341,7 +349,7 @@ class _Frame extends CustomPainter {
       KvRuleState.alert => (kdT('تنبيه', 'Alert'), kvGreen),
       KvRuleState.task => (kdT('تنبيه ومهمة', 'Alert and task'), kvGreen),
       KvRuleState.needsPermit => (kdT('بانتظار موافقة', 'Waits for a permit'), kvAmber),
-      KvRuleState.weakSource => (kdT('متوقفة بسبب ضعف المصدر', 'Paused: weak source'), kvRed),
+      KvRuleState.weakSource => (kdT('متوقفة لأن إشارة الجهاز ضعيفة', 'Paused: weak signal from the device'), kvRed),
     };
 const kvTemplates = {
   'grocery': ('بقالة', 'Grocery', ['R01', 'R02', 'R04', 'R09', 'R21', 'R22', 'R24']),

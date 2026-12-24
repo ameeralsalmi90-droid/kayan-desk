@@ -115,6 +115,14 @@ void main() {
     expect(find.textContaining('الكاميرات الحقيقية مقفلة'), findsOneWidget); // before anything is typed
     final box = find.ancestor(of: find.text('+ فرع جديد'), matching: find.byType(Container)).first;
     expect((t.getSize(find.byType(TextField).at(0)).height, t.getBottomLeft(find.byType(TextField).at(0)).dy), (t.getSize(box).height, t.getBottomLeft(box).dy));
+    // the login is explained, and the stream path waits behind one button
+    expect(find.textContaining('وليسا من حساب كيان'), findsOneWidget);
+    expect(find.text('مسار البث (للكاميرا بلا ONVIF)'), findsNothing);
+    await t.tap(find.text('خيارات إضافية'));
+    await k.settle(t);
+    expect(find.text('مسار البث (للكاميرا بلا ONVIF)'), findsOneWidget);
+    expect(find.text('خيارات إضافية'), findsNothing);
+    await shot(t, 'cam-add-more');
     await t.enterText(find.byType(TextField).at(0), 'فرع اختبار');
     await t.enterText(find.byType(TextField).at(2), '192.168.1.50');
     await t.tap(find.text('اختبار الجهاز'));

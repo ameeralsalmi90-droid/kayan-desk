@@ -171,7 +171,8 @@ void main() {
 
     final a = await cut(16, false), b = await cut(16, true);
     say('cut for 16 s | loss shown after ${a.$1} ms | back after ${a.$2} ms as the program is now, ${b.$2} ms when the link says it is back');
-    expect(b.$2, lessThan(15000));
+    expect(a.$2, lessThan(12000)); // two seconds for the link, ten for the picture
+    expect(b.$2, lessThan(3000));
     o.stop();
     g.stop();
     await l.stop();

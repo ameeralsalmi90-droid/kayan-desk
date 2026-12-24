@@ -12,6 +12,9 @@ import 'kv_rtsp.dart';
 
 enum KvLive { off, connecting, live, frozen, lost, denied, weakLogin, unsupported, busy, missing, blocked, ended }
 
+/// Seconds before each new try. Never more than 10: when the internet of a shop is back, its picture is too.
+const kvAgain = [2, 4, 8, 10];
+
 /// Size of the small grey copy used by the checks.
 const kvLw = 160, kvLh = 90;
 
@@ -180,7 +183,7 @@ class KvStream extends ChangeNotifier {
       _open = false;
       return;
     }
-    final wait = [2, 4, 8, 15, 30][_tries.clamp(0, 4)];
+    final wait = kvAgain[_tries.clamp(0, kvAgain.length - 1)];
     _tries++;
     _again?.cancel();
     _again = Timer(Duration(seconds: wait), _run);

@@ -46,7 +46,7 @@ KvSiteCheck kvSite(List<Uint8List> frames, KvRect zone, {required int width, req
     (calm, 'الوهج', 'Glare'),
     (wide, 'دقة المنطقة ($px بكسل)', 'Detail of the area ($px px)'),
     (smooth, 'ثبات الصور', 'Steady pictures'),
-    (clock, 'ساعة المصدر', 'Source clock'),
+    (clock, 'ساعة الجهاز', 'Device clock'),
     if (archive != null) (archive, 'الاسترجاع', 'Playback'),
     if (needsReference) (hasReference, 'صورة مرجعية', 'Reference picture'),
   ];
@@ -63,7 +63,7 @@ KvSiteCheck kvSite(List<Uint8List> frames, KvRect zone, {required int width, req
                       : !crisp
                           ? (KvReady.calibrate, 'نظّف العدسة أو اضبط التركيز', 'Clean the lens or set the focus')
                           : !clock
-                              ? (KvReady.calibrate, 'اضبط ساعة المصدر', 'Set the clock of the source')
+                              ? (KvReady.calibrate, 'اضبط ساعة الجهاز', 'Set the clock of the device')
                               : needsReference && !hasReference
                                   ? (KvReady.calibrate, 'احفظ صورة مرجعية والرف ممتلئ', 'Save a reference while the shelf is full')
                                   : (KvReady.ready, '', '');

@@ -1250,7 +1250,7 @@ const _pause = '<path d="M8 5v14M16 5v14"/>';
 const _play = '<path d="M7 4.500l12 7.500-12 7.500z"/>';
 
 const _plus = '<path d="M12 4.500v15M4.500 12h15"/>';
-const _dark = Color(0xFF1B1020);
+const _dark = Color(0xFF170B2D);
 
 /// An empty place of the wall: one press fills it.
 class _AddPlace extends StatelessWidget {
@@ -1488,7 +1488,7 @@ class _KdWallScreenState extends State<KdWallScreen> {
         final live = tile.state == KdWallState.live;
         final waits = tile.state == KdWallState.password || tile.state == KdWallState.accept;
         final name = kdWallName(tile.id);
-        final box = BoxDecoration(color: const Color(0xB81B1020), borderRadius: BorderRadius.circular(5));
+        final box = BoxDecoration(color: const Color(0xB8170B2D), borderRadius: BorderRadius.circular(5));
         const white = Color(0xFFF8F1F6);
         final screen = MouseRegion(
           onEnter: (_) => setState(() => _over = true),
@@ -1653,7 +1653,7 @@ class _KdWallScreenState extends State<KdWallScreen> {
       _ => KdIcons.monitor,
     };
     return Container(
-      color: const Color(0xCC1B1020),
+      color: const Color(0xCC170B2D),
       padding: const EdgeInsets.only(top: 24),
       child: Center(
         child: FittedBox(

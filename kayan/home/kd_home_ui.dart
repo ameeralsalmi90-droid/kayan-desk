@@ -66,7 +66,7 @@ class KdColors {
       required this.offline,
       required this.bar});
 
-  // light: KAYAN ERP kayan-auth.css (--ka-*). dark: KAYAN ZATKA app.css.
+  // light: KAYAN ERP kayan-auth.css (--ka-*). dark: the plum of the KAYAN logo (#47234F to #170B2D).
   static const light = KdColors(
     bg: Color(0xFFF5EDF2),
     surface: Color(0xFFFFFFFF),
@@ -84,26 +84,26 @@ class KdColors {
     bar: Color(0xFFFFFFFF),
   );
   static const dark = KdColors(
-    bg: Color(0xFF120D16),
-    surface: Color(0xFF1B1520),
+    bg: Color(0xFF160B28),
+    surface: Color(0xFF20112F),
     ink: Color(0xFFEFE9F2),
     muted: Color(0xFFA99FB1),
     purple: Color(0xFFA965CC),
     accentText: Color(0xFFD2A8EA),
-    select: Color(0xFF2C1A36),
-    header: Color(0xFF211A27),
-    border: Color(0xFF322839),
-    fieldBorder: Color(0xFF5A4A66),
-    gold: Color(0xFFE2B462),
+    select: Color(0xFF371C48),
+    header: Color(0xFF281639),
+    border: Color(0xFF3B264C),
+    fieldBorder: Color(0xFF674C7A),
+    gold: Color(0xFFE2B857),
     online: Color(0xFF6FD39A),
     offline: Color(0xFFA99FB1),
-    bar: Color(0xFF1B1520),
+    bar: Color(0xFF20112F),
   );
   static KdColors of(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? dark : light;
 }
 
-const Color kdCardGold = Color(0xFFF0C65A);
-const LinearGradient kdBrandLine = LinearGradient(colors: [Color(0xFFD9A45B), Color(0xFFF0C65A), Color(0xFFD9A45B)]);
+const Color kdCardGold = Color(0xFFE2B857);
+const LinearGradient kdBrandLine = LinearGradient(colors: [Color(0xFFC99C3D), Color(0xFFEFD99E), Color(0xFFC99C3D)]);
 
 /// --ka-btn: every main button and the open tab of the KAYAN systems
 const LinearGradient kdBtnFill = LinearGradient(
@@ -495,70 +495,14 @@ class KdLogo extends StatelessWidget {
       label: 'KAYAN DESK',
       excludeSemantics: true,
       child: MediaQuery.withNoTextScaling(
-          child: word ? KdLogoArt(dark: dark, line: true) : SvgPicture.asset(dark ? 'assets/icon-dark.svg' : 'assets/icon.svg', width: 44, height: 44)),
+          child: word
+              ? SvgPicture.asset(dark ? 'assets/logo-bar-dark.svg' : 'assets/logo-bar.svg', height: 41)
+              : SvgPicture.asset(dark ? 'assets/icon-dark.svg' : 'assets/icon.svg', width: 38, height: 38)),
     );
   }
 }
 
-/// The KAYAN family lockup: mark, two-colour name, gold-violet rule, Arabic line. It never mirrors.
-class KdLogoArt extends StatelessWidget {
-  final bool dark, line;
-  const KdLogoArt({Key? key, required this.dark, required this.line}) : super(key: key);
-
-  Widget _word(String s, List<Color> colors) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (r) =>
-            LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors).createShader(r),
-        child: Text(s,
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(
-                fontFamily: 'KayanArabic',
-                color: Colors.white,
-                fontSize: 23,
-                fontWeight: FontWeight.w800 /* logo */,
-                letterSpacing: 0.9,
-                height: 1)),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-      SvgPicture.asset(dark ? 'assets/icon-dark.svg' : 'assets/icon.svg', width: 44, height: 44),
-      const SizedBox(width: 9),
-      IntrinsicWidth(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 3),
-          Row(textDirection: TextDirection.ltr, mainAxisSize: MainAxisSize.min, children: [
-            _word('KAYAN', dark ? const [Color(0xFFFFFFFF), Color(0xFFD9BCFF)] : const [Color(0xFF7C2FC0), Color(0xFF3B0A6B)]),
-            const SizedBox(width: 6),
-            _word('DESK', dark ? const [Color(0xFFFFE08A), Color(0xFFEDB53A)] : const [Color(0xFFDDA01C), Color(0xFFB07C10)]),
-          ]),
-          Container(
-            height: 1.4,
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [Color(0x00E3A92F), Color(0xFFE3A92F), Color(0xFF7C2FC0), Color(0xFFE3A92F), Color(0x00E3A92F)])),
-          ),
-          if (line)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text('كيان ديسك · الدعم عن بعد',
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontFamily: 'KayanArabic',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      height: 1.1,
-                      color: dark ? const Color(0xFFC9BFD6) : const Color(0xFF5C5069))),
-            ),
-        ]),
-      ),
-    ]);
-  }
-}
-
-/// The gold-violet line under the open page and the open list.
+/// The gold line under the open page and the open list.
 class KdUnderline extends StatelessWidget {
   final bool on;
   final EdgeInsets padding;
@@ -1137,7 +1081,7 @@ class KdDeviceCardState extends State<KdDeviceCard> with WindowListener, Widgets
                 Container(
                     height: 1,
                     decoration: const BoxDecoration(
-                        gradient: LinearGradient(colors: [Color(0x33F0C65A), Color(0xB3F0C65A), Color(0x33F0C65A)]))),
+                        gradient: LinearGradient(colors: [Color(0x33E2B857), Color(0xB3E2B857), Color(0x33E2B857)]))),
                 SizedBox(height: 7.7 + more / 2),
                 SizedBox(
                   height: 24,
@@ -1246,7 +1190,7 @@ class KdCardPainter extends CustomPainter {
         rect,
         Paint()
           ..shader = const RadialGradient(
-              center: Alignment.topLeft, radius: 1.5, colors: [Color(0x2EF0C65A), Color(0x00F0C65A)]).createShader(rect));
+              center: Alignment.topLeft, radius: 1.5, colors: [Color(0x2EE2B857), Color(0x00E2B857)]).createShader(rect));
     canvas.save();
     canvas.clipRect(rect);
     for (final (r, a) in const [(0.30, 0x66), (0.40, 0x47), (0.52, 0x33)]) {
@@ -1256,7 +1200,7 @@ class KdCardPainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1
-            ..color = const Color(0xFFF0C65A).withAlpha(a));
+            ..color = const Color(0xFFE2B857).withAlpha(a));
     }
     canvas.restore();
   }
@@ -1380,7 +1324,7 @@ class KdModeBar extends StatelessWidget {
                                 decoration: BoxDecoration(
                                     color: on ? const Color(0x1FFFFFFF) : c.surface,
                                     borderRadius: BorderRadius.circular(11),
-                                    border: Border.all(color: on ? const Color(0x59F0C65A) : c.border)),
+                                    border: Border.all(color: on ? const Color(0x59E2B857) : c.border)),
                                 child: icon),
                             const SizedBox(width: 11),
                             Expanded(
@@ -1817,7 +1761,7 @@ class _KdSearchFieldState extends State<KdSearchField> {
             suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
             border: line(c.fieldBorder),
             enabledBorder: line(c.fieldBorder),
-            focusedBorder: line(const Color(0xFFD9A45B), 1.6),
+            focusedBorder: line(const Color(0xFFC99C3D), 1.6),
           ),
         )),
       ),

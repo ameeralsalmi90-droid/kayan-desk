@@ -558,7 +558,7 @@ void Function(BuildContext context)? kdListMenu;
   const tones = {
     '4F1D63': '3A183F', '6B2A82': '552966', '3B1150': '2B103B', '4A1E60': '45204F', '5A2A70': '6B3580', '4D1863': '3A183F', '2A0A3A': '22092F',
     '241A2B': '2F1B35', 'F4ECF7': 'F8F1F6', 'F7F4F0': 'FBF7FA', 'F3EEE8': 'F5EDF2', 'DDD3C8': 'CDB9C8', 'ECE5DD': 'E6D6E1',
-    'D4A24C': 'D9A45B', 'ECC477': 'F0C65A', 'B07F2E': 'A8772E',
+    'D4A24C': 'E2B857', 'ECC477': 'EFD99E', 'B07F2E': 'A8772E',
   };
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.dart') ? [d + '/' + e.name] : []);
   let n = 0;

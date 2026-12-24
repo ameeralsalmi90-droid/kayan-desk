@@ -38,7 +38,7 @@ mod imp {
                 let dc = BeginPaint(h, &mut ps);
                 let mut rc: RECT = std::mem::zeroed();
                 GetClientRect(h, &mut rc);
-                let brush = CreateSolidBrush(RGB(0xD4, 0xA2, 0x4C));
+                let brush = CreateSolidBrush(RGB(0xE2, 0xB8, 0x57));
                 FillRect(dc, &rc, brush);
                 DeleteObject(brush as _);
                 EndPaint(h, &ps);

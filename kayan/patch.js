@@ -282,7 +282,7 @@ edit('flutter/lib/common/widgets/peers_view.dart', s => rep(s, `                
                 ).paddingOnly(bottom: 10),`, `                Container(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.light ? const Color(0xFFF4ECF7) : const Color(0xFF2C1A36), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.light ? const Color(0xFFF4ECF7) : const Color(0xFF371C48), shape: BoxShape.circle),
                   child: Icon(widget.peers.loadEvent == LoadEvent.favorite ? Icons.star_rounded : Icons.history_rounded, color: const Color(0xFF8E4FB0), size: 28),
                 ).paddingOnly(bottom: 12),`));
 edit('flutter/lib/desktop/pages/connection_page.dart', s => {
@@ -387,13 +387,13 @@ edit('flutter/lib/common.dart', s => {
   const end = s.indexOf('static ThemeData', a + 20) > 0 ? s.indexOf('static ThemeData', a + 20) : s.indexOf('static ColorThemeExtension', a);
   if (a < 0 || end < a) throw new Error('darkTheme block');
   let D = s.slice(a, end);
-  D = rep(D, 'hoverColor: Color.fromARGB(255, 45, 46, 53),', 'hoverColor: Color(0xFF2A2231),');
+  D = rep(D, 'hoverColor: Color.fromARGB(255, 45, 46, 53),', 'hoverColor: Color(0xFF2E1A40),');
   // the purple tick and dot of the light theme can hardly be seen on the dark background
   D = rep(D, '    radioTheme: radioTheme(),\n    checkboxTheme: checkboxTheme,\n', `    radioTheme: radioTheme().copyWith(
         fillColor: MaterialStateProperty.resolveWith((s) => s.contains(MaterialState.disabled)
             ? Colors.white38
             : s.contains(MaterialState.selected)
-                ? const Color(0xFFE3B466)
+                ? const Color(0xFFE2B857)
                 : Colors.white70)),
     checkboxTheme: checkboxTheme.copyWith(
         checkColor: const MaterialStatePropertyAll(Colors.white),
@@ -403,7 +403,7 @@ edit('flutter/lib/common.dart', s => {
                 ? Colors.white24
                 : const Color(0xFF8E4BB0))),
 `);
-  D = D.split('Color(0xFF18191E)').join('Color(0xFF120D16)').split('Color(0xFF24252B)').join('Color(0xFF1B1520)');
+  D = D.split('Color(0xFF18191E)').join('Color(0xFF160B28)').split('Color(0xFF24252B)').join('Color(0xFF20112F)');
   return s.slice(0, a) + D + s.slice(end);
 });
 
@@ -547,7 +547,7 @@ edit('flutter/lib/common/widgets/peer_card.dart', s => {
 // ---------- 15. 1.0.4: KAYAN purple everywhere (session toolbar, settings, dialogs), gold frame on the customer's screen ----------
 // (accent and button colours are already KAYAN purple from brand.sh)
 edit('flutter/lib/desktop/widgets/remote_toolbar.dart', s => {
-  s = rep(s, 'static Color inactiveColor = Colors.grey[800]!;', 'static Color inactiveColor = const Color(0xFF3B1150);');
+  s = rep(s, 'static Color inactiveColor = Colors.grey[800]!;', 'static Color inactiveColor = const Color(0xFF2B103B);');
   s = rep(s, 'static Color hoverInactiveColor = Colors.grey[850]!;', 'static Color hoverInactiveColor = const Color(0xFF6B2A82);');
   s = rep(s, 'static const Color redColor = Colors.redAccent;', 'static const Color redColor = Color(0xFFDC3C3D);');
   s = rep(s, 'static const Color hoverRedColor = Colors.red;', 'static const Color hoverRedColor = Color(0xFFB82E2F);');

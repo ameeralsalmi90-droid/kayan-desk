@@ -19,15 +19,19 @@ for f in res/icon.ico res/tray-icon.ico flutter/windows/runner/resources/app_ico
 # KAYAN DESK logo, icon and file names inside the program
 cp kayan/logo.png flutter/assets/logo.png
 cp kayan/icon.png flutter/assets/icon.png
-cp kayan/icon.svg kayan/icon-dark.svg flutter/assets/
+cp kayan/*.svg flutter/assets/
+# the installer has an icon of its own (the same mark with a gold install seal)
+cp kayan/setup.ico res/setup-icon.ico
+sed -i 's|set_icon("../../res/icon.ico")|set_icon("../../res/setup-icon.ico")|' libs/portable/build.rs
+grep -q 'res/setup-icon.ico' libs/portable/build.rs || { echo "installer icon patch failed"; exit 1; }
 sed -i 's|"InternalName", "rustdesk"|"InternalName", "KayanDesk"|; s|"OriginalFilename", "rustdesk.exe"|"OriginalFilename", "KayanDesk.exe"|' "$RC"
-# KAYAN look: the same purple and gold as the other KAYAN systems (brand #4F1D63, #6B2A82; gold #D4A24C, #B07F2E)
+# KAYAN look: the same purple and gold as the other KAYAN systems (brand #2B103B, #4F1D63, #6B2A82; gold #E2B857, #B07F2E)
 find flutter/lib -name '*.dart' -print0 | xargs -0 sed -i -E \
   -e 's/0xFF0071FF/0xFF4F1D63/g; s/0x770071FF/0x774F1D63/g; s/0xAA0071FF/0xAA4F1D63/g' \
   -e 's/0xFF2C8CFF/0xFF6B2A82/g; s/0xFF00B6F0/0xFFB07F2E/g' \
   -e 's/Colors\.blue([^A-Za-z.[]|$)/Color(0xFF4F1D63)\1/g'
 # dark theme: gold as the main color (purple is too dark on a dark background)
-perl -0pi -e 's/ColorScheme\.dark\(\s*primary: Color\(0xFF4F1D63\)/ColorScheme.dark(\n      primary: Color(0xFFD4A24C)/' flutter/lib/common.dart
+perl -0pi -e 's/ColorScheme\.dark\(\s*primary: Color\(0xFF4F1D63\)/ColorScheme.dark(\n      primary: Color(0xFFE2B857)/' flutter/lib/common.dart
 grep -n "ColorScheme.light\|ColorScheme.dark" -A1 flutter/lib/common.dart | head -6
 ! grep -rn "0xFF0071FF\|0xFF2C8CFF" flutter/lib --include=*.dart || { echo "old blue left"; exit 1; }
 # Arabic/English switch on the home page

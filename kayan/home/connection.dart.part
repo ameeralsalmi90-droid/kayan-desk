@@ -167,9 +167,9 @@
                             color: c.surface,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: _idInputFocused.value ? const Color(0xFFD9A45B) : c.fieldBorder, width: 1.4),
+                                color: _idInputFocused.value ? const Color(0xFFC99C3D) : c.fieldBorder, width: 1.4),
                             boxShadow: _idInputFocused.value
-                                ? const [BoxShadow(color: Color(0x47F0C65A), spreadRadius: 3.5)]
+                                ? const [BoxShadow(color: Color(0x47E2B857), spreadRadius: 3.5)]
                                 : null,
                           ),
                           child: Row(children: [

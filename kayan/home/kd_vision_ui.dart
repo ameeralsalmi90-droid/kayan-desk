@@ -93,7 +93,7 @@ String kvAgo(Duration d) => d.inMinutes < 1
             : kdT('قبل ${d.inDays} يوم', '${d.inDays} days ago');
 String kvMoney(num minor) => (minor / 100).toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},');
 
-const kvBlack = Color(0xFF1B1020), kvPaper = Color(0xFFF8F1F6), kvRed = Color(0xFFD8343B), kvAmber = Color(0xFFE09B2D), kvGreen = Color(0xFF2FA765), kvGrey = Color(0xFF8D7E93);
+const kvBlack = Color(0xFF170B2D), kvPaper = Color(0xFFF8F1F6), kvRed = Color(0xFFD8343B), kvAmber = Color(0xFFE09B2D), kvGreen = Color(0xFF2FA765), kvGrey = Color(0xFF8D7E93);
 
 /// A picture that was given, together with its place in the plan. Letting go of it gives both back.
 class KvHold {
@@ -176,7 +176,7 @@ class KvPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-        decoration: BoxDecoration(color: dark ? const Color(0xB81B1020) : color.withOpacity(0.16), borderRadius: BorderRadius.circular(9)),
+        decoration: BoxDecoration(color: dark ? const Color(0xB8170B2D) : color.withOpacity(0.16), borderRadius: BorderRadius.circular(9)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 5),
@@ -552,7 +552,7 @@ class _KvTileViewState extends State<KvTileView> {
                         alignment: AlignmentDirectional.centerStart,
                         child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(color: const Color(0xB81B1020), borderRadius: BorderRadius.circular(5)),
+                        decoration: BoxDecoration(color: const Color(0xB8170B2D), borderRadius: BorderRadius.circular(5)),
                         child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: kvPaper))))),
                 ...widget.tools,
               ])),
@@ -838,7 +838,7 @@ class _KdVisionPageState extends State<KdVisionPage> with WindowListener {
                 const g = 3.0;
                 final cols = kdWallColumns(shown.length, box.biggest), rows = (shown.length / cols).ceil();
                 final h = (box.maxHeight - g * (rows - 1)) / rows, w = (box.maxWidth - g * (cols - 1)) / cols;
-                return Wrap(spacing: g, runSpacing: g, children: [for (final e in shown) SizedBox(width: w - .01, height: h - .01, child: tile(e)), for (var i = shown.length; i < cols * rows; i++) SizedBox(width: w - .01, height: h - .01, child: const ColoredBox(color: Color(0xFF1B1020)))]);
+                return Wrap(spacing: g, runSpacing: g, children: [for (final e in shown) SizedBox(width: w - .01, height: h - .01, child: tile(e)), for (var i = shown.length; i < cols * rows; i++) SizedBox(width: w - .01, height: h - .01, child: const ColoredBox(color: Color(0xFF170B2D)))]);
               }));
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(child: wall),

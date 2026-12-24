@@ -1,10 +1,10 @@
 
 // ---------------- KAYAN DESK look (same palette as the KAYAN system) ----------------
 const Color kdPurple = Color(0xFF4F1D63);
-const Color kdSide = Color(0xFF3B1150);
-const Color kdSideDeep = Color(0xFF2A0A3A);
-const Color kdGold = Color(0xFFD4A24C);
-const Color kdGoldLight = Color(0xFFECC477);
+const Color kdSide = Color(0xFF2B103B);
+const Color kdSideDeep = Color(0xFF1E0D31);
+const Color kdGold = Color(0xFFE2B857);
+const Color kdGoldLight = Color(0xFFEFD99E);
 const Color kdLavender = Color(0xFFC9A0E0);
 const Color kdCream = Color(0xFFF7F4F0);
 const Color kdLine = Color(0xFFECE5DD);
@@ -33,20 +33,10 @@ Widget kdBrand() {
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Row(children: [
-      SvgPicture.asset('assets/icon-dark.svg', width: 38, height: 38),
-      const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text.rich(
-            textDirection: TextDirection.ltr,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.6),
-            const TextSpan(
-              children: [
-                TextSpan(text: 'KAYAN ', style: TextStyle(color: Color(0xFFF1E4F8))),
-                TextSpan(text: 'DESK', style: TextStyle(color: kdGoldLight)),
-              ],
-            ),
-          ),
+          SvgPicture.asset('assets/logo-bar-dark.svg', height: 46, semanticsLabel: 'KAYAN DESK'),
+          const SizedBox(height: 6),
           Text(kdIsAr() ? 'الدعم عن بعد' : 'Remote support',
               style: const TextStyle(fontSize: 11, color: kdLavender)),
         ]),
@@ -233,7 +223,7 @@ Widget kdAcceptNotice() {
     decoration: BoxDecoration(
       color: const Color(0xFFFBF1DF),
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: const Color(0xFFECC477)),
+      border: Border.all(color: const Color(0xFFEFD99E)),
     ),
     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFFB07F2E)),
@@ -403,13 +393,7 @@ Widget kdInstallHeader() {
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(children: [
-      Container(
-        width: 48,
-        height: 48,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-        child: Image.asset('assets/icon.png'),
-      ),
+      SvgPicture.asset('assets/setup-icon.svg', width: 60, height: 60),
       const SizedBox(width: 14),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $want = (Get-Content (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
 $fails = @(); $warns = @()
+if ((Split-Path $File -Leaf) -match 'LAB') { 'RESULT: REFUSED - the laboratory edition is never published'; exit 1 }
 $v = (Get-Item $File).VersionInfo
 if ($v.ProductName -ne 'KAYAN DESK') { $fails += "ProductName is '$($v.ProductName)', expected 'KAYAN DESK'" }
 if ($v.ProductVersion -ne $want) { $fails += "ProductVersion is '$($v.ProductVersion)', expected '$want'" }

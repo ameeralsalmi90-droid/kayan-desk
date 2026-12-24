@@ -25,9 +25,9 @@ void main() {
       });
   draw('logo', 'logo.svg', 600, 206);
   draw('icon', 'app-icon.svg', 256, 256);
-  for (final n in [256, 64, 48, 32, 16]) {
+  for (final n in [256, 128, 96, 64, 48, 32, 16]) {
     final s = n == 16 ? '-16' : (n < 48 ? '-small' : '');
-    draw('kayan-$n', 'app-icon$s.svg', n.toDouble(), n.toDouble());
+    draw('kayan-$n', n == 48 ? 'app-icon-48.svg' : 'app-icon$s.svg', n.toDouble(), n.toDouble());
     draw('setup-$n', 'setup-icon$s.svg', n.toDouble(), n.toDouble());
   }
   draw('show-dark', 'logo-dark.svg', 794, 272, on: const Color(0xFF2B103B));

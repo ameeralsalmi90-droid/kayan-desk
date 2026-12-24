@@ -13,6 +13,10 @@ on:
       publish-update-metadata:
         type: boolean
         default: false
+      lab:
+        description: also build the laboratory edition (invented data, never for customers)
+        type: boolean
+        default: false
 
 env:
   SCITER_RUST_VERSION: "1.75" # https://github.com/rustdesk/rustdesk/discussions/7503, also 1.78 has ABI change which causes our sciter version not working, https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
@@ -361,4 +365,33 @@ jobs:
         with:
           name: kayan-desk-windows-x64
           path: ./out
+          if-no-files-found: error
+
+      # LABORATORY: only after the customer files are packed and uploaded, in a folder and an artifact of its own.
+      # The same program with one file rebuilt: the compiled screens, with the laboratory allowed.
+      - name: Build the laboratory edition
+        if: ${{ inputs.lab }}
+        shell: bash
+        run: |
+          pushd ./flutter
+          flutter build windows --release --dart-define=KAYAN_VISION_LAB=true
+          popd
+          NEW=./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release/data/app.so
+          test -f "$NEW"
+          ! cmp -s "$NEW" ./rustdesk/data/app.so || { echo "the laboratory build is the same as the customer build"; exit 1; }
+          cp "$NEW" ./rustdesk/data/app.so
+          pushd ./libs/portable
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/KayanDesk.exe
+          popd
+          mkdir -p ./out-lab
+          mv ./target/release/rustdesk-portable-packer.exe ./out-lab/KAYAN-DESK-LAB-$(cat kayan/VERSION | tr -d "\r\n")-x64-install.exe
+          sha256sum ./out-lab/*.exe
+
+      - name: Upload the laboratory edition
+        if: ${{ inputs.lab }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: kayan-desk-lab
+          path: ./out-lab
+          retention-days: 1
           if-no-files-found: error

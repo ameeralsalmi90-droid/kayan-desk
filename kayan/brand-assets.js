@@ -41,6 +41,16 @@ const EDGE = '<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0
 const tile = '<rect x="4" y="4" width="248" height="248" rx="56" fill="url(#b)"/><rect x="6.500" y="6.500" width="243" height="243" rx="53.500" fill="none" stroke="url(#e)" stroke-width="3" opacity=".75"/>';
 const tileSmall = '<rect width="256" height="256" rx="48" fill="url(#b)"/>';
 const at = (s, cx, cy) => `translate(${cx} ${cy}) scale(${s}) translate(-215.500 -475.750)`;
+// the program's icon on the desktop: DESK under the mark, thin, dark gold
+const DARK_GOLD = '#c89a3a';
+const NAME = `<g transform="translate(68.500 187)" fill="none" stroke="${DARK_GOLD}" stroke-width="4.600"><path d="M2.300 2.300H8A11.700 11.700 0 0 1 8 25.700H2.300Z"/>` +
+  '<path d="M51.500 2.300H35.300V25.700H51.500M35.300 14H49.500"/><path d="M83.500 6.300C81.500 3.600 78.800 2.300 75.800 2.300C71.800 2.300 69 4.600 69 8C69 15.800 84 11.800 84 20C84 23.400 80.800 25.700 76.300 25.700C72.800 25.700 69.800 24.200 68 21.300"/>' +
+  '<path d="M101.300 0V28M117.500 1.500L102 16M107.300 11.300L118 26.700"/></g>';
+// 48 pixels, the usual desktop size: mark and letters on whole pixels (the box is 48 wide here)
+const P48 = `<g transform="scale(5.33333)"><path fill="#fff" d="M14 7H19V31H14Z"/><path fill="${GOLD}" d="M20 7H22V31H20Z"/>` +
+  '<path fill="#fff" d="M34 7V11A7.500 7.500 0 0 1 26.500 18.500H23A11 11.500 0 0 1 34 7ZM34 31V27A7.500 7.500 0 0 0 26.500 19.500H23A11 11.500 0 0 0 34 31Z"/>' +
+  `<path fill="${DARK_GOLD}" d="M10 35H13V36H11V41H13V42H10ZM13 35.500H14V36H15V41H14V41.500H13V41H14V36H13ZM18 35H22V36H19V38H21.500V39H19V41H22V42H18ZM26 35H30V36H26ZM25 36H26V38H25ZM26 38H29V39H26ZM29 39H30V41H29ZM25 41H29V42H25ZM33 35H34V42H33Z"/>` +
+  `<path fill="none" stroke="${DARK_GOLD}" stroke-width="1.100" d="M37.600 35.200L34.200 38.600M35 38L37.800 41.800"/></g>`;
 // 16 to 32 pixels: the gold bar and the gaps are wider, or they would melt into the leaves
 const TINY = `<path fill="#fff" d="M48 40H88V216H48Z"/><path fill="${GOLD}" d="M104 40H120V216H104Z"/>` +
   '<path fill="#fff" d="M216 40V72A48 48 0 0 1 168 120H136A80 80 0 0 1 216 40ZM216 216V184A48 48 0 0 0 168 136H136A80 80 0 0 0 216 216Z"/>';
@@ -61,8 +71,9 @@ const files = {
   'logo-bar-dark.svg': svg('149 398 782.500 246', small('#ffffff', GOLD)),
   'icon.svg': svg('137.750 398 155.500 155.500', mark(PLUM)),
   'icon-dark.svg': svg('137.750 398 155.500 155.500', mark('#ffffff')),
-  'app-icon.svg': svg('0 0 256 256', `${tile}<g transform="${at(0.98, 128, 128)}">${mark('#ffffff')}</g>`, BG + EDGE),
+  'app-icon.svg': svg('0 0 256 256', `${tile}<g transform="${at(0.8, 128, 105)}">${mark('#ffffff')}</g>${NAME}`, BG + EDGE),
   'app-icon-small.svg': svg('0 0 256 256', tileSmall + TINY, BG),
+  'app-icon-48.svg': svg('0 0 256 256', tileSmall + P48, BG),
   'app-icon-16.svg': svg('0 0 256 256', tileSmall + DOT, BG),
   'setup-icon-16.svg': svg('0 0 256 256', tileSmall + DOT_SETUP, BG),
   'setup-icon.svg': svg('0 0 256 256', `${tile}<g transform="${at(0.9, 109, 109)}">${mark('#ffffff')}</g>${seal(186, 186, 46, 8.5)}`, BG + EDGE + SEAL),
@@ -75,7 +86,7 @@ if (!from) {
   console.log(Object.keys(files).join(' '));
 } else {
   for (const f of ['logo.png', 'icon.png']) fs.copyFileSync(path.join(from, f), here(f));
-  const SIZES = [256, 64, 48, 32, 16];
+  const SIZES = [256, 128, 96, 64, 48, 32, 16];
   for (const name of ['kayan', 'setup']) {
     const pics = SIZES.map(n => fs.readFileSync(path.join(from, `${name}-${n}.png`)));
     const head = Buffer.alloc(6 + 16 * SIZES.length);

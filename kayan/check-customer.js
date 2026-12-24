@@ -13,6 +13,16 @@ for (const f of ['home', 'vision', 'plans'].flatMap(all)) {
   if (/Invented-Pass|BEGIN (RSA |EC )?PRIVATE KEY/.test(s)) bad.push(f + ' holds a trial password or a private key');
 }
 const wf = path.join(here, '..', '.github', 'workflows');
-for (const f of fs.existsSync(wf) ? fs.readdirSync(wf) : []) if (fs.readFileSync(path.join(wf, f), 'utf8').includes('KAYAN_VISION_LAB')) bad.push(f + ' builds the laboratory');
+// the laboratory edition may be built only by kayan-desk.yml, on request, after the customer files were uploaded
+for (const f of fs.existsSync(wf) ? fs.readdirSync(wf) : []) {
+  const s = fs.readFileSync(path.join(wf, f), 'utf8').replace(/\r\n/g, '\n');
+  if (!s.includes('KAYAN_VISION_LAB')) continue;
+  const at = s.indexOf('# LABORATORY: only after'), customer = s.indexOf('name: kayan-desk-windows-x64');
+  const steps = s.slice(at).split(/\n      - name: /).slice(1);
+  const ok = f === 'kayan-desk.yml' && customer > 0 && at > customer && s.indexOf('KAYAN_VISION_LAB') > at &&
+    steps.length === 2 && steps.every(x => x.includes('if: ${{ inputs.lab }}') && !x.includes('./out/') && !x.includes('kayan-desk-windows-x64')) &&
+    /\n      lab:\n(?:        .*\n)*?        default: false\n/.test(s);
+  if (!ok) bad.push(f + ' builds the laboratory outside its own closed steps');
+}
 if (bad.length) { console.error('NOT a customer build:\n- ' + bad.join('\n- ')); process.exit(1); }
 console.log('Customer build: no laboratory, no invented data, no real cameras.');

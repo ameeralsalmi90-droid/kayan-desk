@@ -698,3 +698,41 @@ String kdPermLabel(IconData i, String fallback) {
 require('./patch-home.js')({ edit, rep, repRe });
 require('./patch-settings.js')({ edit, rep, repRe, source: REPO });
 console.log('KAYAN DESK phase A patches applied');
+
+// ---------- after an update nobody clicked: the icon beside the clock, and the new icon on the desktop ----------
+// The silent update runs as SYSTEM in session 0, where a tray icon is invisible: start it in the signed-in person's session.
+edit('src/platform/windows.rs', s => rep(s, `    if Config::get_option("stop-service") != "Y" {
+        allow_err!(std::process::Command::new(&exe).arg("--tray").spawn());
+    }`, `    if Config::get_option("stop-service") != "Y" {
+        let kd_session = get_current_session_id(true);
+        if silent && is_root() && kd_session != 0 && kd_session != u32::MAX {
+            allow_err!(run_exe_in_session(&exe, vec!["--tray"], kd_session, true));
+        } else {
+            allow_err!(std::process::Command::new(&exe).arg("--tray").spawn());
+        }
+    }`));
+// Windows keeps showing the picture it saved of an old icon: once per version, tell it to read the icons again.
+edit('src/tray.rs', s => {
+  s = rep(s, `    allow_err!(make_tray());
+}`, `    #[cfg(windows)]
+    kd_refresh_icons();
+    allow_err!(make_tray());
+}
+
+#[cfg(windows)]
+fn kd_refresh_icons() {
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHChangeNotify(event: i32, flags: u32, a: *const std::ffi::c_void, b: *const std::ffi::c_void);
+    }
+    const KEY: &str = "kd-icons-of";
+    const VERSION: &str = "${KD_VERSION}";
+    if crate::ui_interface::get_local_option(KEY.to_owned()) == VERSION {
+        return;
+    }
+    // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
+    unsafe { SHChangeNotify(0x0800_0000, 0, std::ptr::null(), std::ptr::null()) };
+    crate::ui_interface::set_local_option(KEY.to_owned(), VERSION.to_owned());
+}`);
+  return s;
+});

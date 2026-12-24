@@ -313,7 +313,7 @@ class KvField extends StatelessWidget {
                     onSubmitted: onDone,
                     textDirection: ltr ? TextDirection.ltr : null,
                     style: TextStyle(fontSize: 13.5, color: c.ink),
-                    decoration: InputDecoration(isDense: true, filled: true, fillColor: c.surface, contentPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8), border: b, enabledBorder: b)))));
+                    decoration: InputDecoration(isDense: true, filled: true, fillColor: c.surface, contentPadding: EdgeInsets.symmetric(horizontal: 9, vertical: lines == 1 ? 10.5 : 8), border: b, enabledBorder: b)))));
   }
 }
 
@@ -340,7 +340,7 @@ void kvGuide(BuildContext context) => kvDialog(
     (context, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (a, b) in [
             (kdT('أين تظهر الكاميرات؟', 'Where are the cameras?'), kdT('الإعدادات، ثم «عام»، ثم «إظهار تبويب كاميرات المراقبة». التبويب بجانب غرفة المتابعة، وكل منهما يعمل دون الآخر.', 'Settings > General > Show the "Cameras" tab. It sits next to the monitoring room; each works without the other.')),
-            (kdT('إضافة مسجل واختيار قنواته', 'Add a recorder and pick its channels'), kdT('«+ إضافة كاميرا»: اكتب الفرع والعنوان والدخول ثم «اختبار المصدر»، وبعده اختر القنوات وسمِّها. لا يُفحص أي جهاز لم تكتب عنوانه.', '"+ Add camera": branch, address and login, then "Test the source", then choose and name the channels. No device is searched for.')),
+            (kdT('إضافة مسجل واختيار قنواته', 'Add a recorder and pick its channels'), kdT('«+ إضافة كاميرا»: اكتب الفرع والعنوان والدخول ثم «اختبار الجهاز»، وبعده اختر القنوات وسمِّها. لا يُفحص أي جهاز لم تكتب عنوانه.', '"+ Add camera": branch, address and login, then "Test the device", then choose and name the channels. No device is searched for.')),
             (kdT('ربط كاشير بكاميرته', 'Link a till to its camera'), kdT('في الخطوة الثالثة من الإضافة، أو من «الأجهزة وصحة النظام»، ثم الأماكن: حدد مكان الكاشير واكتب رقمه.', 'In the third step, or in "Devices and health" > Places: mark the till and write its number.')),
             (kdT('تجربة قاعدة قبل تشغيلها', 'Try a rule before using it'), kdT('«القواعد الذكية»: اختر القاعدة، ثم «اختبار القاعدة». ابدأ بحالة «اختبار بلا إرسال»، ثم انتقل إلى التنبيه.', '"Smart rules": pick a rule, then test it. Begin with "test without sending", then move to alerts.')),
             (kdT('إيقاف المشاهدة', 'Stop watching'), kdT('زر الإيقاف أعلى الشبكة، أو «إيقاف كل الصور والتحليل الآن» من هذه القائمة. مغادرة التبويب توقفها بعد نصف دقيقة. التسجيل الأصلي في جهازك لا يتأثر.', 'The pause button above the grid, or "Stop every picture and analysis now" in this menu. Leaving the tab stops them after half a minute. Your recorder keeps recording.')),

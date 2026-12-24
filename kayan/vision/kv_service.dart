@@ -484,7 +484,7 @@ class KvService extends ChangeNotifier {
       say('أختبر البث', 'Testing the stream');
       await _try(s, c, password, main: true);
       for (final a in ['sub', 'archive', 'events']) {
-        c.caps[a] = (KvCap.unsupported, 'المصدر يعطي البث فقط', now);
+        c.caps[a] = (KvCap.unsupported, 'الجهاز يعطي البث فقط', now);
       }
       s.channels.add(c);
       return s;

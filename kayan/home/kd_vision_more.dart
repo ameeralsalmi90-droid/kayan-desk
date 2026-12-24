@@ -53,7 +53,7 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
   Object? err;
   await kvDialog(context, kdT('إضافة كاميرا أو مسجل', 'Add a camera or recorder'), width: 720, (context, set) {
     final c = KdColors.of(context), closed = kind == KvKind.vendor || kind == KvKind.battery;
-    final titles = [kdT('المصدر', 'Source'), kdT('القدرات', 'Abilities'), kdT('الأسماء والربط', 'Names and links')];
+    final titles = [kdT('الجهاز', 'Device'), kdT('القدرات', 'Abilities'), kdT('الأسماء والربط', 'Names and links')];
     final head = Row(children: [
       for (var i = 0; i < 3; i++) ...[
         CircleAvatar(radius: 11, backgroundColor: i <= step ? const Color(0xFF6B3580) : c.border, child: Text('${i + 1}', style: TextStyle(fontSize: 12, color: i <= step ? Colors.white : c.ink))),
@@ -65,11 +65,20 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
     Widget body;
     if (step == 0) {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // said before the fields are filled in, not after the test refuses them
+        if (!kKvRealSources) ...[
+          Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(color: kvAmber.withOpacity(0.12), borderRadius: BorderRadius.circular(8), border: Border.all(color: kvAmber.withOpacity(0.5))),
+              child: Text(kdT('الكاميرات الحقيقية مقفلة في هذه النسخة حتى تكتمل الموافقات، ولن ينجح اختبار الجهاز الآن.', 'Real cameras are locked in this version until the permits are complete. Testing a device will not succeed yet.'), style: TextStyle(fontSize: 13, height: 1.5, color: c.ink))),
+          const SizedBox(height: 10),
+        ],
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [
           KvDrop<KvKind>(label: kdT('النوع', 'Kind'), width: 210, value: kind, items: {for (final e in _kinds.entries) e.key: kdT(e.value.$1, e.value.$2)}, onPick: (v) => set(() => kind = v)),
           KvDrop<String>(label: kdT('الفرع', 'Branch'), width: 170, value: branch, items: {for (final b in x.engine.branches.values) if (!b.lab && x.myBranches.containsKey(b.id)) b.id: b.name, '': kdT('+ فرع جديد', '+ New branch')}, onPick: (v) => set(() => branch = v)),
           if (branch.isEmpty) KvField(shop, kdT('اسم الفرع', 'Branch name')),
-          KvField(name, kdT('اسم المصدر', 'Name of the source')),
+          KvField(name, kdT('اسم الجهاز', 'Name of the device')),
         ]),
         const SizedBox(height: 10),
         if (closed)
@@ -98,7 +107,7 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
                 Expanded(child: kvCaps(ch)),
               ])),
         const SizedBox(height: 8),
-        Text(kdT('«مُختبرة» تعني أن عينة قُرئت فعلاً الآن من هذا المصدر. مرّر على أي بند لترى السبب. فحص جاهزية الموقع يظهر بعد رسم المكان من «الأجهزة وصحة النظام».', '"Tested" means a sample was really read from this source just now. Hover for the reason. Readiness of a place is checked after you draw it, in "Devices and health".'), style: TextStyle(fontSize: 12, height: 1.6, color: c.muted)),
+        Text(kdT('«مُختبرة» تعني أن عينة قُرئت فعلاً الآن من هذا الجهاز. مرّر على أي بند لترى السبب. فحص جاهزية الموقع يظهر بعد رسم المكان من «الأجهزة وصحة النظام».', '"Tested" means a sample was really read from this device just now. Hover for the reason. Readiness of a place is checked after you draw it, in "Devices and health".'), style: TextStyle(fontSize: 12, height: 1.6, color: c.muted)),
       ]);
     } else {
       final keep = found!.channels.where((e) => pick.contains(e.id)).toList();
@@ -119,8 +128,8 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
             title: kdT('ما الذي سيعمل؟', 'What will run?'),
             child: Text(
                 kdT(
-                    '• تُحفظ ${keep.length} قناة. لا يبدأ أي بث أو تحليل حتى تفتحه بنفسك.\n• البث المباشر: للمالك ومن منحته صلاحية البث في هذا الفرع. المراجعة: لمن يملك صلاحيتها.\n• ${lab ? 'مصدر مختبر: يعمل على هذا الجهاز فقط.' : 'كاميرا حقيقية: لا تُفتح قبل توثيق الموافقة النظامية للفرع واعتماد كيان للطراز.'}\n• التسجيل الأصلي في الجهاز لا يتغير.',
-                    '• ${keep.length} channels are saved. No stream or analysis starts until you open it.\n• Live: the owner, and those you gave the live right in this branch. Review: those with that right.\n• ${lab ? 'A laboratory source: works on this computer only.' : 'A real camera: it is not opened before the branch permit is recorded and KAYAN approved the model.'}\n• The original recording on the device is not changed.'),
+                    '• تُحفظ ${keep.length} قناة. لا يبدأ أي بث أو تحليل حتى تفتحه بنفسك.\n• البث المباشر: للمالك ومن منحته صلاحية البث في هذا الفرع. المراجعة: لمن يملك صلاحيتها.\n• ${lab ? 'جهاز مختبر: يعمل على هذا الكمبيوتر فقط.' : 'كاميرا حقيقية: لا تُفتح قبل توثيق الموافقة النظامية للفرع واعتماد كيان للطراز.'}\n• التسجيل الأصلي في الجهاز لا يتغير.',
+                    '• ${keep.length} channels are saved. No stream or analysis starts until you open it.\n• Live: the owner, and those you gave the live right in this branch. Review: those with that right.\n• ${lab ? 'A laboratory device: works on this computer only.' : 'A real camera: it is not opened before the branch permit is recorded and KAYAN approved the model.'}\n• The original recording on the device is not changed.'),
                 style: TextStyle(fontSize: 13, height: 1.7, color: c.ink))),
       ]);
     }
@@ -144,7 +153,7 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
         KdBtn(
             icon: KdIcons.target,
             main: true,
-            text: kdT('اختبار المصدر', 'Test the source'),
+            text: kdT('اختبار الجهاز', 'Test the device'),
             onTap: () async {
               if (busy) return;
               set(() {
@@ -177,7 +186,7 @@ Future<void> kvAddSource(BuildContext context, KvService x) async {
           if (kvTry(() {
             if (!x.engine.branches.containsKey(f.branch)) x.engine.branches[f.branch] = KvBranch(f.branch, shop.text.trim());
             x.addSource(f, pass.text);
-          }, kdT('أُضيف المصدر', 'The source was added'))) Navigator.pop(context);
+          }, kdT('أُضيف الجهاز', 'The device was added'))) Navigator.pop(context);
         }),
     ];
   });
@@ -693,7 +702,7 @@ String kvUseText(KvUse u) => switch (u) {
 String kvActText(String a) {
   const m = {
     'session.open': ('دخول', 'Session opened'), 'session.revoked': ('إنهاء صلاحية', 'Session ended'), 'live.start': ('فتح بث', 'Live opened'), 'live.stop': ('إغلاق بث', 'Live closed'), 'archive.start': ('فتح تسجيل', 'Recording opened'), 'archive.stop': ('إغلاق تسجيل', 'Recording closed'), //
-    'source.add': ('إضافة مصدر', 'Source added'), 'source.remove': ('إزالة مصدر', 'Source removed'), 'zone.add': ('رسم مكان', 'Place drawn'), 'zone.calibrate': ('معايرة مكان', 'Place calibrated'), 'watch.start': ('بدء تحليل', 'Analysis started'), 'watch.stop': ('إيقاف تحليل', 'Analysis stopped'),
+    'source.add': ('إضافة جهاز', 'Device added'), 'source.remove': ('إزالة جهاز', 'Device removed'), 'zone.add': ('رسم مكان', 'Place drawn'), 'zone.calibrate': ('معايرة مكان', 'Place calibrated'), 'watch.start': ('بدء تحليل', 'Analysis started'), 'watch.stop': ('إيقاف تحليل', 'Analysis stopped'),
     'rule.change': ('تعديل قاعدة', 'Rule changed'), 'lab.start': ('تشغيل المختبر', 'Laboratory started'), 'lab.stop': ('إيقاف المختبر', 'Laboratory stopped'), 'emergency.on': ('بدء الطوارئ', 'Emergency on'), 'emergency.off': ('إنهاء الطوارئ', 'Emergency off'), 'permit.add': ('توثيق تصريح', 'Permit recorded'), 'permit.withdrawn': ('سحب تصريح', 'Permit withdrawn'),
     'task.assign': ('تكليف بمهمة', 'Task assigned'), 'sign-in.on': ('اشتراط دخول المستخدمين', 'Sign-in required'), 'sign-in.off': ('إلغاء اشتراط الدخول', 'Sign-in not required'),
   };

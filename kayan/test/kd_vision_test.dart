@@ -112,11 +112,14 @@ void main() {
     await t.tap(find.textContaining('إضافة كاميرا').first);
     await k.settle(t);
     await shot(t, 'cam-add');
+    expect(find.textContaining('الكاميرات الحقيقية مقفلة'), findsOneWidget); // before anything is typed
+    final box = find.ancestor(of: find.text('+ فرع جديد'), matching: find.byType(Container)).first;
+    expect((t.getSize(find.byType(TextField).at(0)).height, t.getBottomLeft(find.byType(TextField).at(0)).dy), (t.getSize(box).height, t.getBottomLeft(box).dy));
     await t.enterText(find.byType(TextField).at(0), 'فرع اختبار');
     await t.enterText(find.byType(TextField).at(2), '192.168.1.50');
-    await t.tap(find.text('اختبار المصدر'));
+    await t.tap(find.text('اختبار الجهاز'));
     await k.settle(t);
-    expect(find.text('اختبار المصدر'), findsOneWidget); // still at the first step
+    expect(find.text('اختبار الجهاز'), findsOneWidget); // still at the first step
     expect(s.sources, isEmpty);
     expect(s.engine.branches, isEmpty);
   });

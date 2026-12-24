@@ -77,6 +77,16 @@ void main() {
       }
 
       await fit();
+      expect(find.text('جاهز'), findsOneWidget, reason: 'the footer shows the real status');
+      expect(find.text('غير متصل'), findsNothing);
+      if (name == 'none') {
+        for (final (n, text) in [(0, 'جارٍ الاتصال'), (-1, 'غير متصل'), (1, 'جاهز')]) {
+          k.e.on['mainGetConnectStatus'] = (_) => Future.value('{"status_num":$n,"video_conn_count":0}');
+          await t.pump(const Duration(milliseconds: 1100));
+          await k.settle(t);
+          expect(find.text(text), findsOneWidget, reason: 'status $n');
+        }
+      }
       if (name == 'done') {
         final before = getIncomingOnlyHomeSize().height;
         final gold = matchesGoldenFile('shots/upd_customer_done.png');

@@ -246,6 +246,8 @@ edit('flutter/lib/desktop/pages/desktop_home_page.dart', s => {
                       child: Column(key: _kdFootKey, mainAxisSize: MainAxisSize.min, children: [
                         const KdUpdateNote(side: true),
                         kdSideFooter(),
+                        // asks the service for the status that the footer shows
+                        const Offstage(offstage: true, child: OnlineStatusWidget()),
                       ]),
                     ),
                   ),

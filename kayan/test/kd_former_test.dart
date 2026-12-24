@@ -51,6 +51,7 @@ void main() {
   });
 
   ui('sorting, refresh and small tiles', (t, k) async {
+    k.flutterLocal[kKdOnlineTop] = 'N'; // sorting alone; connected first is in kd_daily_test
     k.favs = List.of(ids);
     await k.start(t);
     await press(t, k, find.text('المفضلة'));
@@ -71,6 +72,7 @@ void main() {
   });
 
   ui('several devices: shift, select all, favourites, delete after a question', (t, k) async {
+    k.flutterLocal[kKdOnlineTop] = 'N'; // the order these steps were written for
     await k.start(t);
     await listMenu(t, k, 'تحديد عدة أجهزة');
     await press(t, k, find.text(names[1]));

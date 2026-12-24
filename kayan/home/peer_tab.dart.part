@@ -216,6 +216,7 @@
             enabled: !isOptionFixed(kOptionPeerCardUiType),
             checked: peerCardUiType.value == PeerUiType.tile,
             child: Text(kdT('مربعات صغيرة', 'Small tiles'))),
+        CheckedPopupMenuItem(value: 'online', height: 38, checked: kdOnlineTop(), child: Text(kdT('المتصل أولاً', 'Connected first'))),
         if (sortable) const PopupMenuDivider(),
         if (sortable)
           for (final s in PeerSortType.values)
@@ -245,7 +246,13 @@
       }
     } else if (picked == 'tile') {
       _kdSetView(peerCardUiType.value == PeerUiType.tile ? PeerUiType.list : PeerUiType.tile);
+    } else if (picked == 'online') {
+      await bind.setLocalFlutterOption(k: kKdOnlineTop, v: kdOnlineTop() ? 'N' : '');
+      kdOrderReset();
+      peerSort.refresh();
+      kdListResort?.call();
     } else if (picked.startsWith('sort:')) {
+      kdOrderReset();
       final s = picked.substring(5);
       peerSort.value = s;
       await bind.setLocalFlutterOption(k: kOptionPeerSorting, v: s);

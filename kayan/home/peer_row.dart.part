@@ -55,9 +55,9 @@
                         fontSize: 13, fontWeight: s == KdStatus.unknown ? FontWeight.w400 : FontWeight.w500, color: color, height: 1.2))),
           ])));
         });
-    Widget last(double size) => Obx(() {
+    Widget last(double size, bool short) => Obx(() {
           kdTick.value;
-          return Text(kdAgo(kdLastConnected(peer.id)),
+          return Text(kdWhen(kdLastConnected(peer.id), short: short),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: size, color: size < 14 ? c.muted : c.ink, height: 1.2));
@@ -111,11 +111,25 @@
                                             textDirection: TextDirection.ltr,
                                             style: TextStyle(fontSize: 12, color: c.muted, height: 1.2)),
                                       if (!k.showId) const SizedBox(width: 8),
-                                      Flexible(child: last(12)),
+                                      Flexible(child: last(12, k.shortTime)),
                                     ]),
                                   ),
                               ]),
                         ),
+                        // "desktop-bui64dk" says nothing: offer a name where there is none
+                        if (peer.alias.isEmpty &&
+                            !tabModel.multiSelectionMode &&
+                            (widget.tab == PeerTabIndex.recent || widget.tab == PeerTabIndex.fav))
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: KdIconButton(
+                                icon: KdIcons.pencil,
+                                label: kdT('تسمية الجهاز', 'Name this device'),
+                                color: c.muted,
+                                size: 14.5,
+                                box: 26,
+                                onTap: () => _kdName(peer)),
+                          ),
                         if (_shouldBuildPasswordIcon(peer))
                           Padding(
                               padding: const EdgeInsetsDirectional.only(start: 8),
@@ -134,7 +148,7 @@
                   ),
                   if (k.showId) Expanded(flex: 278, child: Align(alignment: AlignmentDirectional.centerStart, child: id)),
                   if (k.showStatusText) Expanded(flex: 276, child: status(true)),
-                  if (k.showLast) Expanded(flex: 223, child: last(15)),
+                  if (k.showLast) Expanded(flex: 223, child: last(15, k.shortTime)),
                   SizedBox(
                     width: k.tail,
                     child: Row(children: [
@@ -192,6 +206,15 @@
       ),
     );
   }
+
+  void _kdName(Peer peer) => renameDialog(
+      oldName: peer.alias,
+      onSubmit: (String name) async {
+        if (name.trim().isEmpty) return;
+        await bind.mainSetPeerAlias(id: peer.id, alias: name.trim());
+        await bind.mainLoadRecentPeers();
+        await bind.mainLoadFavPeers();
+      });
 
   // a screen with the system's own mark in it
   Widget _kdPlatform(Peer peer, KdColors c) {

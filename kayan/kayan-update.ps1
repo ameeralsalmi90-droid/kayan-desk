@@ -18,6 +18,11 @@ $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 # SYSTEM's own profile folder: ordinary users cannot create or change anything there
 $work = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KayanDeskUpdate'
 $log = Join-Path $work 'update.log'
+# Read by the program, which then says that the update waits for the session. Never a reason to fail.
+$waits = Join-Path $dir 'kayan-update-waits.txt'
+function Set-KdWaits([string]$v) {
+  try { if ($v) { Set-Content -Path $waits -Value $v -Encoding ASCII } elseif (Test-Path $waits) { Remove-Item $waits -Force } } catch { }
+}
 New-Item -ItemType Directory -Force $work | Out-Null
 function Write-KdLog([string]$m) { Add-Content -Path $log -Value ('{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $m) }
 # A remote session (either direction) must not be cut by an update: a connection window is open, or a
@@ -51,7 +56,7 @@ try {
   if (Test-Path $dl) { Get-ChildItem $dl -File | Remove-Item -Force -ErrorAction SilentlyContinue }
   Remove-Item (Join-Path $work 'finish.ps1') -Force -ErrorAction SilentlyContinue
   $m = Invoke-RestMethod -Uri "$base/latest.json" -UseBasicParsing -TimeoutSec 60
-  if (-not ([version]$m.version -gt [version]$current)) { return }
+  if (-not ([version]$m.version -gt [version]$current)) { Set-KdWaits ''; return }
   $e = $m.$edition
   if ($e.file -notmatch '^[A-Za-z0-9._-]+\.exe$') { throw "bad file name" }
   $payload = 'kayan-desk|' + $m.version + '|' + $edition + '|' + $e.file + '|' + $e.sha256.ToLower()
@@ -68,12 +73,14 @@ try {
   # Wait for the session to end (40 minutes at most, then the next run). After a day the update goes in anyway.
   $held = Join-Path $work 'held.txt'
   if (Test-KdSession) {
+    Set-KdWaits $m.version
     if (-not (Test-Path $held)) { Set-Content -Path $held -Value $m.version -Encoding ASCII; Write-KdLog "$($m.version) waits: a session is open" }
     $until = (Get-Date).AddMinutes(40)
     while ((Get-Date) -lt $until -and (Test-KdSession)) { Start-Sleep -Seconds 30 }
     if ((Test-KdSession) -and (Get-Item $held).CreationTime -gt (Get-Date).AddHours(-24)) { return }
   }
   Remove-Item $held -Force -ErrorAction SilentlyContinue
+  Set-KdWaits ''
   Write-KdLog "updating $current -> $($m.version) ($edition)"
   Set-Content -Path $pend -Value $m.version -Encoding ASCII
   # The installer replaces the program and recreates this task (which stops this run); it is not waited for

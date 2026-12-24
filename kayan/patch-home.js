@@ -147,6 +147,7 @@ module.exports = function ({ edit, rep, repRe }) {
     }
     hideAbTagsPanel.value =`);
     s = rep(s, 'await bind.mainStoreFav(favs: favs);', 'await kdStoreFav(favs);', 2);
+    s = rep(s, '                  await bind.mainRemovePeer(id: p.id);\n', '                  await bind.mainRemovePeer(id: p.id);\n                  await kdForgetLast(p.id);\n');
     return rep(s, `  Widget build(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
     Widget selectionWrap(Widget widget) {`, `  void initState() {
@@ -226,7 +227,50 @@ ${part('peer_tab.dart.part')}  @override
 void Function(BuildContext context)? kdListMenu;
 `;
   });
+  edit(L + 'common/widgets/peers_view.dart', s => {
+    // connected devices first, and every device of a list is asked about, not only the rows in sight
+    s = rep(s, `    searchText = searchText.trim();
+    if (searchText.isEmpty) {
+      return peers;
+    }`, `    if (kdNewUi()) peers = kdOnlineFirst(peers, widget.peers.name);
+
+    searchText = searchText.trim();
+    if (searchText.isEmpty) {
+      return peers;
+    }`);
+    s = rep(s, `    } else {
+      _curPeers.remove(peerId);
+    }`, `    } else if (!kdNewUi() || !kdOnlineTop() || widget.peers.peers.length > 200) {
+      _curPeers.remove(peerId);
+    }`);
+    s = rep(s, `    _exit = true;
+    super.dispose();`, `    _exit = true;
+    if (kdListResort == _kdResort) kdListResort = null;
+    super.dispose();`);
+    s = rep(s, `  @override
+  void onWindowFocus() {`, `  void _kdResort() {
+    kdOrderWaits = false;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void onWindowFocus() {`);
+    s = rep(s, `          return _buildPeersView(peers);`, `          if (!kdNewUi()) return _buildPeersView(peers);
+          kdListResort = _kdResort;
+          return MouseRegion(
+              onEnter: (_) => kdListHover = true,
+              onExit: (_) {
+                kdListHover = false;
+                if (kdOrderWaits) _kdResort();
+              },
+              child: _buildPeersView(peers));`);
+    return s + `
+/// Sorts the list in sight again.
+void Function()? kdListResort;
+`;
+  });
   edit(L + 'common/widgets/peer_card.dart', s => {
+    s = rep(s, "              await bind.mainRemovePeer(id: id);\n", "              await bind.mainRemovePeer(id: id);\n              await kdForgetLast(id);\n");
     s = rep(s, "import 'package:flutter_hbb/consts.dart';\n", "import 'package:flutter_hbb/consts.dart';\n" + imp + "import 'package:flutter_svg/flutter_svg.dart';\n");
     s = rep(s, 'await bind.mainStoreFav(favs: favs);', 'await kdStoreFav(favs);', 3);
     s = rep(s, `    super.build(context);
@@ -450,8 +494,8 @@ void Function(BuildContext context)? kdListMenu;
     if (!isCache) {
       // KAYAN DESK: when this device was last reached, for the "last connection" column
       bind
-          .sessionSetFlutterOption(
-              sessionId: sessionId, k: 'kd-last', v: DateTime.now().millisecondsSinceEpoch.toString())
+          .setLocalFlutterOption(
+              k: 'kd-last:\${peerId.replaceFirst(RegExp(r'[\\\\/]r\$'), '')}', v: DateTime.now().millisecondsSinceEpoch.toString())
           .then((_) => bind.mainLoadRecentPeers())
           .catchError((e) => debugPrint('kd-last: \$e'));
     }

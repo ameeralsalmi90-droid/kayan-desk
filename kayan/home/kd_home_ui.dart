@@ -14,9 +14,11 @@ import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/pages/kd_plans_ui.dart';
 import 'package:flutter_hbb/desktop/pages/kd_vision_ui.dart';
 import 'package:flutter_hbb/desktop/pages/kd_wall_ui.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -211,6 +213,8 @@ class KdIcons {
   static const bolt = '<path d="M13.200 2.400L4.600 13.600h6.200l-1 8 8.800-11.400h-6.400z"/>';
   static const click =
       '<path d="M9.400 9.400l11 4.200-4.800 2-2 4.800z"/><path d="M8 2.600v2.800M2.600 8h2.800M4.200 4.200l2 2M12 4.200l-1.800 2M4.200 12l2-1.800"/>';
+  static const pencil = '<path d="M4 20l1-4.500L16.200 4.300a1.800 1.800 0 0 1 2.600 0l.9.9a1.800 1.800 0 0 1 0 2.600L8.500 19z"/><path d="M14 6.500l3.500 3.500"/>';
+  static const more = '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><path d="M17.500 14v7M14 17.500h7"/>';
   static const chevron = '<path d="M5 9l7 7 7-7"/>';
   static const twoScreens =
       '<path d="M18 16H3c-.8 0-1.400-.6-1.400-1.400V4.300c0-.8.6-1.400 1.400-1.400h16.300c.8 0 1.400.6 1.400 1.400v4.500"/><path d="M11 16v4.500M6.900 20.600h8.200"/><rect x="22.100" y="9.700" width="13.600" height="9.600" rx="1.200"/><path d="M29 19.300v2.400M25.300 21.700h7.100"/><path d="M15.300 13l3.100 3-3.100 3"/>';
@@ -332,10 +336,14 @@ class KdTopBar extends StatelessWidget {
       decoration: BoxDecoration(color: c.bar, border: Border(bottom: BorderSide(color: c.border, width: 1))),
       child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: LayoutBuilder(builder: (context, box) => Obx(() {
         // larger text counts as a narrower bar, and so does the new-version mark
-        final w = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) - (kdNextVersion.value.isEmpty ? 0 : 44);
+        final full = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) - (kdNextVersion.value.isEmpty ? 0 : 44);
         final cams = kdVisionOn.value ? 150 : 0; // one more name in the bar
+        // "More" never costs the tabs their names: where only one of the two fits, it stays in the settings
+        final names = (kdIsAr() ? 670 : 740) + cams;
+        final more = kdMoreItems().isNotEmpty && (full >= names + 44 || full < names);
+        final w = full - (more ? 44 : 0);
         final showWord = w >= (kdIsAr() ? 830 : 870) + cams;
-        final showNav = w >= (kdIsAr() ? 670 : 740) + cams;
+        final showNav = w >= names;
         final tight = w < 480;
         final gap = ((w - 830 - cams) / 227).clamp(0.0, 1.0);
         return Stack(children: [
@@ -375,10 +383,11 @@ class KdTopBar extends StatelessWidget {
                 space,
                 item(2, KdIcons.grid, kdT('غرفة المتابعة', 'Monitoring'), 21),
                 if (kdVisionOn.value) ...[space, item(3, kvCamIcon, kdT('كاميرات المراقبة', 'Cameras'), 21)],
+                if (more) ...[space, KdMoreButton(word: w >= (kdNextVersion.value.isEmpty ? 950 : (kdIsAr() ? 1020 : 1060)) + cams, onCameras: () => _go(3))],
               ]);
             }),
             const Spacer(),
-            KdNewVersionMark(word: w >= 950),
+            KdNewVersionMark(word: w >= 950 + cams),
             if (!bind.isDisableSettings())
               Obx(() {
                 final st = controller.state.value;
@@ -432,6 +441,86 @@ class KdTopBar extends StatelessWidget {
 /// The published version when it is newer than this one, else ''. Filled by the regular look and by the About button.
 final RxString kdNextVersion = ''.obs;
 
+/// The version that is downloaded and only waits for the open session to end, or ''. The silent updater (SYSTEM) writes it
+/// beside the program, where ordinary users can read but not write.
+final RxString kdHeldVersion = ''.obs;
+String Function() kdReadHeld = () {
+  try {
+    final f = File('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}kayan-update-waits.txt');
+    return f.existsSync() && f.lengthSync() < 64 ? f.readAsStringSync().trim() : '';
+  } catch (_) {
+    return '';
+  }
+};
+
+void kdLookHeld() {
+  final v = kdReadHeld();
+  kdHeldVersion.value = RegExp(r'^\d{1,4}\.\d{1,4}\.\d{1,4}$').hasMatch(v) && kdNewer(v, kdVersion) ? v : '';
+  if (kdHeldVersion.value.isNotEmpty && (kdNextVersion.value.isEmpty || kdNewer(v, kdNextVersion.value))) kdNextVersion.value = v;
+}
+
+// ---------- the parts that are not in the bar yet: one button leads to them ----------
+/// 'cams' while the cameras are switched off; the plans and the users where their service is part of the build.
+List<String> kdMoreItems() => bind.isDisableSettings()
+    ? const []
+    : [if (!kdVisionOn.value) 'cams', if (kdPlansReady()) ...['plans', 'users']];
+
+class KdMoreButton extends StatelessWidget {
+  final bool word;
+  final VoidCallback onCameras;
+  const KdMoreButton({Key? key, required this.word, required this.onCameras}) : super(key: key);
+
+  Future<void> _open(BuildContext context) async {
+    final b = context.findRenderObject() as RenderBox;
+    final c = KdColors.of(context);
+    PopupMenuItem<String> row(String v, String icon, String name, String about) => PopupMenuItem(
+        value: v,
+        height: 50,
+        child: Row(children: [
+          KdIcon(icon, size: 20, color: c.accentText),
+          const SizedBox(width: 12),
+          Flexible(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink, height: 1.3)),
+            Text(about, style: TextStyle(fontSize: 12, color: c.muted, height: 1.3)),
+          ])),
+        ]));
+    final picked = await showMenu<String>(
+      context: context,
+      position: kdMenuAt(context, b.localToGlobal(Offset(kdIsAr() ? b.size.width : 0, b.size.height - 4))),
+      items: [
+        for (final i in kdMoreItems())
+          switch (i) {
+            'cams' => row(i, kvCamIcon, kdT('كاميرات المراقبة', 'Cameras'), kdT('يضيف تبويبها إلى الشريط', 'Adds its tab to the bar')),
+            'plans' => row(i, KdIcons.star, kdT('الباقات والاشتراكات', 'Plans and subscriptions'), kdT('الباقة الحالية والفواتير', 'Your plan and invoices')),
+            _ => row(i, KdIcons.people, kdT('المستخدمون والصلاحيات', 'Users and rights'), kdT('من يدخل وماذا يرى', 'Who signs in, and what they see')),
+          },
+      ],
+    );
+    if (picked == null) return;
+    if (picked == 'cams') {
+      await kdVisionSet(true);
+      onCameras();
+    } else if (context.mounted) {
+      await kdPlansOpen(context, picked == 'users' ? KdPlansTab.users : KdPlansTab.mine);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+        kdVisionOn.value;
+        if (kdMoreItems().isEmpty) return const SizedBox.shrink();
+        return Builder(
+            builder: (context) => KdNavItem(
+                icon: KdIcons.more,
+                label: kdT('المزيد', 'More'),
+                iconSize: 20,
+                compact: !word,
+                selected: false,
+                onTap: () => _open(context)));
+      });
+}
+
 void kdSetLatest(String v) {
   if (v.isNotEmpty) kdNextVersion.value = kdNewer(v, kdVersion) ? v : ''; // '' = could not look: keep what is known
 }
@@ -446,7 +535,9 @@ class KdNewVersionMark extends StatelessWidget {
         final v = kdNextVersion.value;
         if (v.isEmpty) return const SizedBox.shrink();
         final c = KdColors.of(context);
-        final label = kdT('إصدار جديد $v · يُثبَّت تلقائياً', 'New version $v · installs by itself');
+        final label = kdHeldVersion.value.isNotEmpty
+            ? kdT('الإصدار ${kdHeldVersion.value} جاهز · يُثبَّت بعد إغلاق الجلسة', 'Version ${kdHeldVersion.value} is ready · installs after the session ends')
+            : kdT('إصدار جديد $v · يُثبَّت تلقائياً', 'New version $v · installs by itself');
         return Padding(
           padding: const EdgeInsetsDirectional.only(end: 8),
           child: Tooltip(
@@ -699,7 +790,7 @@ class KdUpdateNote extends StatefulWidget {
 
 class _KdUpdateNoteState extends State<KdUpdateNote> {
   static const seen = 'kd-seen-version';
-  Timer? _timer;
+  Timer? _timer, _held;
   bool _done = false;
 
   @override
@@ -709,23 +800,27 @@ class _KdUpdateNoteState extends State<KdUpdateNote> {
     _done = last.isNotEmpty && last != kdVersion;
     if (last != kdVersion) bind.setLocalFlutterOption(k: seen, v: kdVersion);
     _timer = Timer(const Duration(seconds: 20), _look);
+    WidgetsBinding.instance.addPostFrameCallback((_) => kdLookHeld());
+    _held = Timer.periodic(const Duration(minutes: 1), (_) => kdLookHeld());
   }
 
   Future<void> _look() async {
     final v = await kdLatestVersion();
     if (!mounted) return;
     kdSetLatest(v);
+    kdLookHeld();
     _timer = Timer(const Duration(hours: 6), _look);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _held?.cancel();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Obx(() => _line(context, kdNextVersion.value));
+  Widget build(BuildContext context) => Obx(() => _line(context, kdNextVersion.value, kdHeldVersion.value));
 
   Widget _strip(String text, bool waiting) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
@@ -747,15 +842,20 @@ class _KdUpdateNoteState extends State<KdUpdateNote> {
         ),
       );
 
-  Widget _line(BuildContext context, String next) {
+  Widget _line(BuildContext context, String next, String held) {
     if (next.isEmpty && !_done) return const SizedBox.shrink();
     final c = KdColors.of(context);
-    final text = next.isNotEmpty
+    final text = held.isNotEmpty
+        ? kdT('الإصدار $held جاهز · يُثبَّت بعد إغلاق الجلسة', 'Version $held is ready · installs after the session')
+        : next.isNotEmpty
         ? kdT('يتوفر الإصدار $next · يُثبَّت تلقائياً', 'Version $next is out · installs by itself')
         : kdT('تم التحديث إلى الإصدار $kdVersion', 'Updated to version $kdVersion');
     if (widget.side) return _strip(text, next.isNotEmpty);
     return Tooltip(
-      message: next.isNotEmpty
+      message: held.isNotEmpty
+          ? kdT('توجد جلسة اتصال مفتوحة، ولا يقطعها التحديث. يُثبَّت خلال ساعات من إغلاقها، أو بعد يوم على الأكثر إن بقيت مفتوحة',
+              'A session is open and the update does not cut it. It installs within hours after the session ends, or after about a day if it stays open')
+          : next.isNotEmpty
           ? kdT('يُثبَّت بصمت خلال ساعات دون أي إجراء منك، وينتظر انتهاء جلسة الاتصال الجارية', 'Installs silently within hours; it waits for an open session to end')
           : kdT('اضغط لإخفاء الإشعار', 'Click to hide'),
       child: InkWell(
@@ -1508,8 +1608,65 @@ KdStatus kdStatusOf(String id, bool online) {
 const String kKdLast = 'kd-last';
 final Map<String, int> kdLastCache = {};
 
-int kdLastConnected(String id) =>
-    kdLastCache.putIfAbsent(id, () => int.tryParse(bind.mainGetPeerFlutterOptionSync(id: id, k: kKdLast)) ?? 0);
+/// Kept with the program's own settings: the device's file is written from several places at once, and the time got lost there.
+/// Times noted by earlier versions are still read from that file.
+int kdLastConnected(String id) => kdLastCache.putIfAbsent(
+    id,
+    () => math.max(int.tryParse(bind.getLocalFlutterOption(k: '$kKdLast:$id')) ?? 0,
+        int.tryParse(bind.mainGetPeerFlutterOptionSync(id: id, k: kKdLast)) ?? 0));
+
+/// A device removed from the list leaves no time behind.
+Future<void> kdForgetLast(String id) async {
+  kdLastCache.remove(id);
+  await bind.setLocalFlutterOption(k: '$kKdLast:$id', v: '');
+}
+
+/// "Today 2:30 PM": when, not how long ago.
+/// short = a narrow column: earlier days without the hour.
+String kdWhen(int ms, {DateTime? now, bool short = false}) {
+  if (ms <= 0) return kdT('غير مسجّل', 'Not recorded');
+  final n = now ?? DateTime.now();
+  final t = DateTime.fromMillisecondsSinceEpoch(ms);
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
+  String two(int v) => v.toString().padLeft(2, '0');
+  final at = '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${two(t.minute)} ${kdT(t.hour < 12 ? 'ص' : 'م', t.hour < 12 ? 'AM' : 'PM')}';
+  if (days <= 0) return n.difference(t).inMinutes < 1 ? kdT('الآن', 'Now') : kdT('اليوم $at', short ? at : 'Today $at');
+  if (days == 1) return short ? kdT('أمس', 'Yesterday') : kdT('أمس $at', 'Yesterday $at');
+  if (days < 7) {
+    const ar = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return '${kdT(ar[t.weekday - 1], en[t.weekday - 1])}${short ? '' : ' $at'}';
+  }
+  return '${t.year}-${two(t.month)}-${two(t.day)}';
+}
+
+// ---------- connected devices first ----------
+const String kKdOnlineTop = 'kd-online-top';
+bool kdOnlineTop() => bind.getLocalFlutterOption(k: kKdOnlineTop) != 'N';
+
+/// While the pointer is over the list nothing moves: a row must not slide away from under a click.
+bool kdListHover = false;
+bool kdOrderWaits = false;
+final Map<String, List<String>> _kdOrder = {};
+void kdOrderReset() => _kdOrder.clear();
+
+List<Peer> kdOnlineFirst(List<Peer> peers, String list) {
+  if (!kdOnlineTop()) return peers;
+  final want = [...peers.where((p) => p.online), ...peers.where((p) => !p.online)];
+  final old = _kdOrder[list];
+  if (kdListHover && old != null && old.length == peers.length) {
+    final at = {for (var i = 0; i < old.length; i++) old[i]: i};
+    if (peers.every((p) => at.containsKey(p.id))) {
+      final kept = [...peers]..sort((a, b) => at[a.id]!.compareTo(at[b.id]!));
+      for (var i = 0; i < kept.length; i++) {
+        if (kept[i].id != want[i].id) kdOrderWaits = true;
+      }
+      return kept;
+    }
+  }
+  _kdOrder[list] = [for (final p in want) p.id];
+  return want;
+}
 
 String kdAgo(int ms, {DateTime? now}) {
   if (ms <= 0) return kdT('غير مسجّل', 'Not recorded');
@@ -1535,6 +1692,7 @@ class KdColumns {
   final double width;
   const KdColumns(this.width);
   bool get showLast => width >= 700;
+  bool get shortTime => width < 960;
   bool get showId => width >= 520;
   bool get showStatusText => width >= 400;
   static const double actions = 288 / 1.5;

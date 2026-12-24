@@ -278,6 +278,7 @@ void main() {
   });
 
   ui('UI07 favourites, search, selection, rename, views, right click', (t, k) async {
+    k.flutterLocal[kKdOnlineTop] = 'N'; // the order these steps were written for
     await k.start(t);
     // star
     await t.tap(find.descendant(of: find.byType(ListView).last, matching: tip('اضافة للمفضلة')).first, warnIfMissed: false);

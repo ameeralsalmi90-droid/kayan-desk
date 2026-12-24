@@ -30,6 +30,9 @@ void main() {
     draw('kayan-$n', n == 48 ? 'app-icon-48.svg' : 'app-icon$s.svg', n.toDouble(), n.toDouble());
     draw('setup-$n', 'setup-icon$s.svg', n.toDouble(), n.toDouble());
   }
+  for (final n in [48, 72, 96, 144, 192]) {
+    draw('android-$n', n == 48 ? 'app-icon-48.svg' : 'app-icon.svg', n.toDouble(), n.toDouble()); // home screen before Android 8
+  }
   draw('show-dark', 'logo-dark.svg', 794, 272, on: const Color(0xFF2B103B));
   draw('show-light', 'logo.svg', 794, 272, on: const Color(0xFFFFFFFF));
   testWidgets('the installer banner shows the installer mark', (t) async {

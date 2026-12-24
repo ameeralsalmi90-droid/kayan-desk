@@ -1,0 +1,180 @@
+name: Build KAYAN DESK (Android)
+
+# KAYAN DESK for Android phones, called by kayan-desk.yml (input "android"). Taken from the Android job of
+# RustDesk 1.5.5's flutter-build.yml. Builds only: nothing is published here.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_NDK_VERSION: "3.1.2"
+  FLUTTER_VERSION: "3.24.5"
+  NDK_VERSION: "r28c"
+  RUST_VERSION: "1.75"
+  VCPKG_BINARY_SOURCES: "clear"
+  VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+
+jobs:
+  apk:
+    name: ${{ matrix.job.abi }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          # phones of recent years
+          - { target: aarch64-linux-android, abi: arm64-v8a, flutter: android-arm64, script: ndk_arm64.sh, lib: aarch64-linux-android }
+          # old phones and many cash-register handhelds
+          - { target: armv7-linux-androideabi, abi: armeabi-v7a, flutter: android-arm, script: ndk_arm.sh, lib: arm-linux-androideabi }
+    steps:
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake curl gcc-multilib git g++ g++-multilib libayatana-appindicator3-dev \
+            libasound2-dev libc6-dev libclang-dev libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libgtk-3-dev libpulse-dev libva-dev libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxdo-dev \
+            libxfixes-dev llvm-dev nasm ninja-build openjdk-17-jdk-headless pkg-config wget
+
+      - name: Checkout source code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: KAYAN DESK branding
+        run: bash kayan/brand.sh
+
+      - name: Install flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Patch flutter
+        run: |
+          cd $(dirname $(dirname $(which flutter)))
+          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+
+      - name: Get Flutter packages (lockfile enforced)
+        working-directory: flutter
+        run: flutter pub get --enforce-lockfile
+
+      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
+        id: setup-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
+          doNotCache: true
+
+      - name: Install vcpkg dependencies
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          if ! ./flutter/build_android_deps.sh "${{ matrix.job.abi }}"; then
+            find "${VCPKG_ROOT}/" -name "*.log" | while read -r f; do echo "== $f"; tail -60 "$f"; done
+            exit 1
+          fi
+
+      - name: Restore bridge files
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact
+          path: ./
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: "rustfmt"
+
+      - name: Build the engine
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          rustup target add ${{ matrix.job.target }}
+          cargo install cargo-ndk --version ${{ env.CARGO_NDK_VERSION }} --locked
+          bash ./flutter/${{ matrix.job.script }}
+          D=flutter/android/app/src/main/jniLibs/${{ matrix.job.abi }}
+          mkdir -p "$D"
+          cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so "$D/librustdesk.so"
+          cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/${{ matrix.job.lib }}/libc++_shared.so" "$D/"
+
+      # One key for every version, or the phone refuses the update. Without the secret: a throw-away key, for a trial only.
+      - name: Signing key
+        shell: bash
+        env:
+          KEY: ${{ secrets.KD_ANDROID_KEY }}
+          PASS: ${{ secrets.KD_ANDROID_KEY_PASS }}
+        run: |
+          if [ -n "$KEY" ]; then
+            umask 077
+            printf '%s' "$KEY" | base64 -d > flutter/android/app/kayan-signing.p12
+            printf 'keyAlias=kayan\nkeyPassword=%s\nstoreFile=kayan-signing.p12\nstorePassword=%s\n' "$PASS" "$PASS" > flutter/android/key.properties
+            echo "SIGNED=kayan" >> "$GITHUB_ENV"
+          else
+            sed -i 's/signingConfigs.release$/signingConfigs.debug/' flutter/android/app/build.gradle
+            echo "SIGNED=trial" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the app
+        shell: bash
+        env:
+          JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+        run: |
+          export PATH=$JAVA_HOME/bin:$PATH
+          sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/" flutter/android/gradle.properties
+          V=$(tr -d '\r\n' < kayan/VERSION)
+          IFS=. read -r a b c <<< "$V"
+          cd flutter
+          flutter build apk --release --target-platform ${{ matrix.job.flutter }} --split-per-abi \
+            --build-name "$V" --build-number $((a * 10000 + b * 100 + c))
+          mkdir -p ../out
+          mv build/app/outputs/flutter-apk/app-${{ matrix.job.abi }}-release.apk "../out/KAYAN-DESK-$V-android-${{ matrix.job.abi }}.apk"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f flutter/android/app/kayan-signing.p12 flutter/android/key.properties
+
+      - name: What is in the file
+        shell: bash
+        run: |
+          T=$(ls -d /usr/local/lib/android/sdk/build-tools/* | sort -V | tail -1)
+          F=$(ls out/*.apk)
+          "$T/aapt" dump badging "$F" > badging.txt
+          grep -E "^(package|sdkVersion|targetSdkVersion|application-label|application:|native-code)" badging.txt | cut -c1-200
+          "$T/apksigner" verify --print-certs "$F" | head -4
+          sha256sum "$F"
+          [ "$SIGNED" != kayan ] || "$T/apksigner" verify --print-certs "$F" | grep -q 8f3ee00c8c5754e260411bd2fa0d63933addb53d8278033fc81b43cf4f2a7522
+          V=$(tr -d '\r\n' < kayan/VERSION)
+          grep -q "package: name='com.kayan.desk'.*versionName='$V'" badging.txt
+          grep -q "^application-label:'KAYAN DESK'" badging.txt
+          ! grep -i rustdesk badging.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: kayan-desk-android-${{ matrix.job.abi }}-${{ env.SIGNED }}
+          path: out/*.apk
+          if-no-files-found: error

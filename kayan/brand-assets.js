@@ -104,5 +104,31 @@ if (!from) {
     });
     fs.writeFileSync(here(`${name}.ico`), Buffer.concat([head, ...pics]));
   }
-  console.log('kayan.ico setup.ico icon.png logo.png');
+  for (const [d, n] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) {
+    const to = here('android/res/mipmap-' + d);
+    fs.mkdirSync(to, { recursive: true });
+    for (const f of ['ic_launcher', 'ic_launcher_round']) fs.copyFileSync(path.join(from, `android-${n}.png`), path.join(to, f + '.png'));
+  }
+  console.log('kayan.ico setup.ico icon.png logo.png android/res/mipmap-*');
+}
+
+// ---- Android: the same mark as vector drawings (kayan/android/res); the home screen crops them to its own shape ----
+if (!from) {
+  const dir = path.join(__dirname, 'android/res/drawable');
+  fs.mkdirSync(dir, { recursive: true });
+  const vec = (size, box, body) => '<?xml version="1.0" encoding="utf-8"?>\n<!-- written by kayan/brand-assets.js -->\n' +
+    `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="${size}dp" android:height="${size}dp" android:viewportWidth="${box}" android:viewportHeight="${box}">\n${body}\n</vector>\n`;
+  const p = (c, d) => `<path android:fillColor="${c}" android:pathData="${d}"/>`;
+  const placed = (s, c, inner) => `<group android:scaleX="${s}" android:scaleY="${s}" android:translateX="${(c - 215.5 * s).toFixed(3)}" android:translateY="${(c - 475.75 * s).toFixed(3)}">${inner}</group>`;
+  const art = (ink, bar) => p(ink, STEM) + p(ink, LEAF) + p(ink, LEAF2) + p(bar, BAR);
+  const tiny = (ink, bar) => p(ink, 'M48 40H88V216H48Z') + p(bar, 'M104 40H120V216H104Z') +
+    p(ink, 'M216 40V72A48 48 0 0 1 168 120H136A80 80 0 0 1 216 40Z') + p(ink, 'M216 216V184A48 48 0 0 0 168 136H136A80 80 0 0 0 216 216Z');
+  // 108 units, of which only the middle circle of 66 is always visible
+  fs.writeFileSync(path.join(dir, 'ic_kayan_fg.xml'), vec(108, 108, placed(0.275, 54, art('#FFFFFF', GOLD))));
+  fs.writeFileSync(path.join(dir, 'ic_kayan_mono.xml'), vec(108, 108, placed(0.275, 54, art('#FFFFFF', '#FFFFFF'))));
+  fs.writeFileSync(path.join(dir, 'ic_stat_kayan.xml'), vec(24, 256, tiny('#FFFFFF', '#FFFFFF')));
+  fs.writeFileSync(path.join(dir, 'floating_window.xml'), vec(320, 256, p(PLUM, 'M128 0A128 128 0 0 1 128 256A128 128 0 0 1 128 0Z') +
+    `<group android:pivotX="128" android:pivotY="128" android:scaleX="0.62" android:scaleY="0.62">${tiny('#FFFFFF', GOLD)}</group>`));
+  fs.writeFileSync(path.join(dir, 'ic_kayan_bg.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<!-- written by kayan/brand-assets.js -->\n' +
+    '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><gradient android:type="linear" android:angle="270" android:startColor="#5A2F66" android:centerColor="#2F1240" android:endColor="#170B2D"/></shape>\n');
 }

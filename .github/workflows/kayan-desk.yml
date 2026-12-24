@@ -17,6 +17,10 @@ on:
         description: also build the laboratory edition (invented data, never for customers)
         type: boolean
         default: false
+      android:
+        description: build the Android app only (nothing for Windows)
+        type: boolean
+        default: false
 
 env:
   SCITER_RUST_VERSION: "1.75" # https://github.com/rustdesk/rustdesk/discussions/7503, also 1.78 has ABI change which causes our sciter version not working, https://blog.rust-lang.org/2024/03/30/i128-layout-update.html
@@ -54,7 +58,15 @@ jobs:
     with:
       use-cache: false
 
+  # here, not started by itself: GitHub starts by hand only what the default branch already has
+  android:
+    if: ${{ inputs.android }}
+    needs: generate-bridge
+    uses: ./.github/workflows/kayan-android.yml
+    secrets: inherit
+
   build-RustDeskTempTopMostWindow:
+    if: ${{ !inputs.android }}
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     with:
       upload-artifact: true
@@ -66,6 +78,7 @@ jobs:
   build-for-windows-flutter:
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
+    if: ${{ !inputs.android }}
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false

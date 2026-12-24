@@ -55,5 +55,6 @@ mkdir -p flutter/assets/kayan-fonts
 cp kayan/fonts/* flutter/assets/kayan-fonts/
 node kayan/check-customer.js  # no laboratory, invented data or real cameras in what customers get
 KD_SERVER="$SERVER" KD_PUBKEY="$PUBKEY" node kayan/patch.js
+node kayan/patch-android.js
 grep -n "OVERWRITE_SETTINGS: RwLock\|HARD_SETTINGS: RwLock" "$CFG" | cut -c1-160
 echo "KAYAN DESK branding applied"

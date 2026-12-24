@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- written by kayan/brand-assets.js -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><gradient android:type="linear" android:angle="270" android:startColor="#5A2F66" android:centerColor="#2F1240" android:endColor="#170B2D"/></shape>
